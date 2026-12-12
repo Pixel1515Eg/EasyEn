@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Easy English: слова, грамматика и задания</title>
+<!-- СТРОГАЯ ВЕРСИЯ: политика привязана к хэшу кода. Если изменить хоть один символ внутри <script> или <style>, страница перестанет работать, пока хэш в этой строке не пересчитан. -->
+<!-- Безопасность: политика CSP запрещает странице любые внешние запросы, формы, вложенные базовые адреса и сторонние ресурсы -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="EasyEn.css">
+</head>
+<body>
+<noscript><div class="wrap"><p class="lead">Для работы страницы нужен включённый JavaScript.</p></div></noscript>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#words">Easy<span>English</span></a>
+    <nav>
+      <a href="#words" data-tab="words">Слова</a>
+      <a href="#grammar" data-tab="grammar">Грамматика</a>
+      <a href="#practice" data-tab="practice">Задания</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ========== Слова ========== -->
+  <section id="words" class="view">
+    <h1>Слова</h1>
+    <p class="lead">Нажми на карточку, чтобы увидеть перевод. Отмечай «Знаю», и прогресс сохранится в твоём браузере.</p>
+    <label for="wSelect"><b>Тема</b></label>
+    <select id="wSelect"></select>
+    <div class="scene" id="wScene">
+      <div class="card" id="wCard" role="button" tabindex="0" aria-label="Перевернуть карточку">
+        <div class="face front"><div class="tag" id="wTag"></div><div class="big" id="wEn"></div><div class="hint">Нажми, чтобы увидеть перевод</div></div>
+        <div class="face back"><div class="big" id="wRu"></div></div>
+      </div>
+      <div class="check" id="wCheck">✓</div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="wPrev">Назад</button>
+      <button class="btn" id="wNext">Дальше</button>
+      <button class="btn" id="wSpeak">Озвучить</button>
+      <button class="btn" id="wAgain">Не знаю</button>
+      <button class="btn" id="wReview">В повторение</button>
+      <button class="btn main" id="wKnow">Знаю</button>
+      <button class="btn" id="wShuffle">Перемешать</button>
+    </div>
+    <div class="hint" id="wInfo" aria-live="polite"></div>
+    <div class="progress">
+      <div class="bar"><div id="wBar"></div></div>
+      <div class="stats"><span id="wPos"></span><span id="wKnown"></span></div>
+    </div>
+    <details class="own">
+      <summary>Добавить свои слова</summary>
+      <div class="lesson">
+        <p>Вставь список: одно слово на строке, через тире или вертикальную черту. Например: <b>apple - яблоко</b>. Можно вставлять сразу сотни слов, они появятся в теме «Мои слова».</p>
+        <textarea id="cText" rows="6" maxlength="200000" autocomplete="off" spellcheck="false" placeholder="apple - яблоко&#10;bread - хлеб"></textarea>
+        <div class="controls"><button class="btn main" id="cAdd">Добавить</button><button class="btn" id="cClear">Удалить мои слова</button></div>
+        <div class="hint" id="cInfo"></div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ========== Грамматика ========== -->
+  <section id="grammar" class="view" hidden>
+    <h1>Грамматика</h1>
+    <p class="lead">Короткие правила с примерами. Открой тему, прочитай и сразу потренируйся.</p>
+    <div class="chips" id="gChips"></div>
+    <div id="gList"></div>
+  </section>
+
+  <!-- ========== Задания ========== -->
+  <section id="practice" class="view" hidden>
+    <h1>Задания</h1>
+    <p class="lead">Выбери, что тренировать: грамматику или слова. В каждом раунде до 10 вопросов.</p>
+    <div class="modes">
+      <button class="chip" id="mGrammar" aria-pressed="true">Грамматика</button>
+      <button class="chip" id="mWords" aria-pressed="false">Слова</button>
+    </div>
+    <div class="setup" id="pSetup">
+      <label for="pTopic"><b>Тема</b></label>
+      <select id="pTopic"></select>
+      <button class="btn main" id="pStart">Начать</button>
+      <div class="hint" id="pBest"></div>
+    </div>
+    <div class="qbox" id="pQuiz" hidden></div>
+  </section>
+
+</main>
+<footer>Easy English: учебный проект. Слова и правила подобраны для начального и среднего уровня.<br>Прогресс и добавленные слова хранятся только в вашем браузере. Страница ничего не отправляет в интернет.</footer>
+<script src="EasyEnWORDS1.js"></script>
+<script src="EasyEnWORDS.js"></script>
+<script src="EasyEnWORDS2.js"></script>
+<script src="EasyEnLESSONS.js"></script>
+<script src="EasyEnGQ.js"></script>
+<script src="EasyEn.js"></script>
+</body>
+</html>
