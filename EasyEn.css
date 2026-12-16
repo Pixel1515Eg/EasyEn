@@ -628,3 +628,49 @@ footer {
 }
 .theme-toggle:active { transform: translateY(1px) scale(0.97); }
 .theme-toggle:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+
+/* ---------- Переключатель темы ---------- */
+.theme-toggle {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  backdrop-filter: blur(8px);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+}
+.theme-toggle:hover { border-color: var(--brand-2); box-shadow: var(--glow); transform: translateY(-1px); }
+.theme-toggle:active { transform: translateY(1px) scale(0.97); }
+.theme-toggle:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+
+/* Кнопка установки приложения */
+.install-btn { margin-top: 12px; }
+
+/* Явные темы (если ещё не добавлял) */
+:root[data-theme="light"] {
+  --bg: #f4f6ff; --bg-2: #e9edff; --card: rgba(255,255,255,0.85); --card-solid: #ffffff;
+  --ink: #141b34; --muted: #5a6787; --line: rgba(20,27,52,0.12);
+  --brand: #5b4bdb; --brand-2: #0aa7d6; --brand-ink: #ffffff;
+  --accent: #ff6b4a; --accent-2: #e09a00;
+  --ok: #0f9d6b; --bad: #d64545;
+  --okbg: rgba(15,157,107,0.12); --badbg: rgba(214,69,69,0.12);
+  --shadow: 0 10px 30px rgba(20,27,52,0.12);
+  --glow: 0 0 24px rgba(91,75,219,0.25);
+}
+:root[data-theme="dark"] {
+  --bg: #0b1020; --bg-2: #121a33; --card: rgba(255,255,255,0.06); --card-solid: #16203a;
+  --ink: #eaf2ff; --muted: #9fb0d0; --line: rgba(255,255,255,0.12);
+  --brand: #6c5ce7; --brand-2: #00d2ff; --brand-ink: #ffffff;
+  --accent: #ff7a59; --accent-2: #ffd166;
+  --ok: #2ee6a6; --bad: #ff5d7a;
+  --okbg: rgba(46,230,166,0.14); --badbg: rgba(255,93,122,0.14);
+  --shadow: 0 10px 30px rgba(0,0,0,0.45);
+  --glow: 0 0 24px rgba(108,92,231,0.45);
+}
