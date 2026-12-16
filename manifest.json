@@ -1,0 +1,17 @@
+{
+  "name": "Easy English — слова, грамматика и задания",
+  "short_name": "Easy English",
+  "description": "Учебный тренажёр по английскому: карточки слов, грамматика, задания, цели и достижения.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1020",
+  "theme_color": "#6c5ce7",
+  "lang": "ru",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
