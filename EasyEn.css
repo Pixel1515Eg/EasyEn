@@ -509,32 +509,118 @@ footer {
 
 /* ---------- Огонёк учёбы ---------- */
 .flame-progress {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 8px 14px;
+  justify-content: center;
+  gap: 4px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 999px;
   background: var(--card);
   backdrop-filter: blur(8px);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s, filter 0.2s;
+  filter: grayscale(1);
+  opacity: 0.65;
 }
+.flame-progress:hover { border-color: var(--brand-2); box-shadow: var(--glow); transform: translateY(-1px); }
+.flame-progress:active { transform: translateY(1px) scale(0.97); }
+.flame-progress:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+
 .flame-progress.is-lit {
+  filter: none;
+  opacity: 1;
   border-color: var(--accent);
   background: linear-gradient(135deg, rgba(255, 122, 89, 0.18), rgba(255, 209, 102, 0.12));
-  box-shadow: 0 0 24px rgba(255, 122, 89, 0.35);
+  box-shadow: 0 0 22px rgba(255, 122, 89, 0.35);
 }
-.flame-icon { flex: none; font-size: 1.6rem; line-height: 1; }
-.flame-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
-.flame-title { font-size: 0.9rem; font-weight: 800; }
-.flame-counts { color: var(--muted); font-size: 0.7rem; overflow-wrap: anywhere; }
-.flame-progress.is-lit .flame-title { color: var(--accent-2); }
 
-@media (max-width: 600px) {
-  .flame-progress { flex: 1 1 100%; order: 3; }
-  .flame-counts { font-size: 0.72rem; }
+.flame-icon { font-size: 1.4rem; line-height: 1; }
+.flame-count { font-weight: 800; font-size: 0.95rem; color: var(--accent-2); }
+.flame-progress:not(.is-lit) .flame-count { display: none; }
+
+/* Модалка огонька */
+body.modal-open { overflow: hidden; }
+
+.flame-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.flame-modal[hidden] { display: none; }
+
+.flame-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 18, 0.55);
+  backdrop-filter: blur(10px);
+}
+
+.flame-modal-card {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 22px 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card-solid);
+  box-shadow: var(--shadow);
+}
+
+.flame-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.1s;
+}
+.flame-modal-close:hover { border-color: var(--brand-2); box-shadow: var(--glow); }
+.flame-modal-close:active { transform: scale(0.96); }
+
+.flame-modal-title { margin: 0 0 6px; font-size: 1.2rem; }
+.flame-modal-lead { margin: 0 0 14px; color: var(--muted); font-size: 0.92rem; }
+
+.flame-modal-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.flame-modal-list li {
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  font-size: 0.92rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flame-modal-list li::before {
+  content: "○";
+  color: var(--muted);
+  font-weight: 800;
+}
+.flame-modal-list li.ok { border-color: var(--ok); background: var(--okbg); }
+.flame-modal-list li.ok::before { content: "✓"; color: var(--ok); }
+
+.flame-modal-streak {
+  font-size: 0.9rem;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
 }
 
 /* ---------- Цели и достижения ---------- */
