@@ -158,38 +158,150 @@ try {
     }
   } catch (e) {}
 
-  // Индикатор достижения добавляется в шапку без изменения HTML-разметки.
-  const flameBox = document.createElement("div");
+ 
+
+    /* ---------- Огонёк учёбы: серия дней ---------- */
+  const STREAK_KEY = "el:streak";
+
+  function todayStr() {
+    const d = new Date();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+
+  function yesterdayStr() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + day;
+  }
+
+  let streak = { count: 0, last: "" };
+  try {
+    const s = JSON.parse(localStorage.getItem(STREAK_KEY) || "{}");
+    if (s && Number.isInteger(s.count) && s.count >= 0 && typeof s.last === "string") {
+      streak = { count: s.count, last: s.last };
+    }
+  } catch (e) {}
+
+  function saveStreak() {
+    try { localStorage.setItem(STREAK_KEY, JSON.stringify(streak)); } catch (e) {}
+  }
+
+  function flameConditionsMet() {
+    return viewedWords.size >= 20 && learned.size >= 10 && passedGrammar.size >= 2 && passedWordsQuiz;
+  }
+
+  function updateStreak() {
+    const today = todayStr();
+    const met = flameConditionsMet();
+
+    if (met && streak.last !== today) {
+      if (streak.last === yesterdayStr()) streak.count = Math.max(0, streak.count) + 1;
+      else streak.count = 1;
+      streak.last = today;
+      saveStreak();
+    }
+
+    if (!met && streak.last !== today && streak.last !== yesterdayStr()) {
+      if (streak.count !== 0 || streak.last !== "") {
+        streak = { count: 0, last: "" };
+        saveStreak();
+      }
+    }
+  }
+
+  // Кнопка-огонёк
+  const flameBox = document.createElement("button");
+  flameBox.type = "button";
   flameBox.className = "flame-progress";
-  flameBox.setAttribute("role", "status");
-  flameBox.setAttribute("aria-live", "polite");
-  flameBox.innerHTML = '<span class="flame-icon" aria-hidden="true">🔒</span><span class="flame-copy"><b class="flame-title">Огонёк учёбы</b><span class="flame-counts"></span></span>';
+  flameBox.setAttribute("aria-label", "Огонёк учёбы: условия и серия дней");
+  flameBox.innerHTML = '<span class="flame-icon" aria-hidden="true">🔥</span><span class="flame-count"></span>';
+
+  // Модальное окно с условиями
+  const flameModal = document.createElement("div");
+  flameModal.className = "flame-modal";
+  flameModal.hidden = true;
+  flameModal.innerHTML =
+    '<div class="flame-modal-backdrop"></div>' +
+    '<div class="flame-modal-card" role="dialog" aria-modal="true" aria-labelledby="flameModalTitle">' +
+      '<button type="button" class="flame-modal-close" aria-label="Закрыть">✕</button>' +
+      '<h2 class="flame-modal-title" id="flameModalTitle">Огонёк учёбы</h2>' +
+      '<p class="flame-modal-lead">Занимайся каждый день. День засчитывается, когда выполнены все условия. Пропустил день — серия сбрасывается.</p>' +
+      '<ul class="flame-modal-list">' +
+        '<li data-cond="words">Посмотреть перевод 20 слов</li>' +
+        '<li data-cond="learned">Выучить 10 слов через повторение</li>' +
+        '<li data-cond="grammar">Пройти 2 темы грамматики</li>' +
+        '<li data-cond="quiz">Сдать тест по словам (≥8 из 10)</li>' +
+      '</ul>' +
+      '<div class="flame-modal-streak"></div>' +
+    '</div>';
+
+  document.body.appendChild(flameModal);
 
   const headerWrap = document.querySelector("header.top .wrap");
   if (headerWrap) headerWrap.insertBefore(flameBox, headerWrap.querySelector("nav"));
 
   function updateFlame() {
-    const wordCount = viewedWords.size;
-    const reviewCount = review.size;
-    const grammarCount = passedGrammar.size;
-    const active = wordCount >= 20 && learned.size >= 10 && grammarCount >= 2 && passedWordsQuiz;
+    updateStreak();
 
+    const active = streak.count > 0;
     flameBox.classList.toggle("is-lit", active);
-    flameBox.classList.toggle("is-locked", !active);
 
     const icon = flameBox.querySelector(".flame-icon");
-    const title = flameBox.querySelector(".flame-title");
-    const counts = flameBox.querySelector(".flame-counts");
+    const num = flameBox.querySelector(".flame-count");
+    if (icon) icon.textContent = "🔥";
+    if (num) num.textContent = active ? String(streak.count) : "";
 
-    if (icon) icon.textContent = active ? "🔥" : "🔒";
-    if (title) title.textContent = active ? "Огонёк горит!" : "Огонёк учёбы";
-    if (counts) counts.textContent =
-"Слова " + Math.min(wordCount, 20) + "/20 · Выучено " +
-  Math.min(learned.size, 10) + "/10 · Грамматика " +
-  Math.min(grammarCount, 2) + "/2 · Тест " +
-  (passedWordsQuiz ? "✓" : "—");
+    const modalStreak = flameModal.querySelector(".flame-modal-streak");
+    if (modalStreak) {
+      modalStreak.textContent = active
+        ? "Текущая серия: " + streak.count + " " + (streak.count === 1 ? "день" : (streak.count < 5 ? "дня" : "дней"))
+        : "Серия пока не начата — выполни условия сегодня.";
+    }
+
+    const cond = {
+      words: viewedWords.size >= 20,
+      learned: learned.size >= 10,
+      grammar: passedGrammar.size >= 2,
+      quiz: passedWordsQuiz
+    };
+
+    flameModal.querySelectorAll(".flame-modal-list li").forEach((li) => {
+      const key = li.dataset.cond;
+      const ok = !!cond[key];
+      li.classList.toggle("ok", ok);
+      li.setAttribute("data-state", ok ? "ok" : "todo");
+    });
+
     renderGoalsAndAch();
   }
+
+  function openFlameModal() {
+    flameModal.hidden = false;
+    document.body.classList.add("modal-open");
+    const closeBtn = flameModal.querySelector(".flame-modal-close");
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeFlameModal() {
+    flameModal.hidden = true;
+    document.body.classList.remove("modal-open");
+  }
+
+  flameBox.addEventListener("click", openFlameModal);
+
+  flameModal.addEventListener("click", (e) => {
+    if (e.target.closest(".flame-modal-close") || e.target.classList.contains("flame-modal-backdrop")) {
+      closeFlameModal();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !flameModal.hidden) closeFlameModal();
+  });
 
   function saveFlame() {
     try {
