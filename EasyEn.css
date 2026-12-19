@@ -27,47 +27,47 @@
 /* Светлая тема: по системной настройке или по data-theme="light" */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --bg: #f4f6ff;
-    --bg-2: #e9edff;
-    --card: rgba(255, 255, 255, 0.85);
-    --card-solid: #ffffff;
-    --ink: #141b34;
-    --muted: #5a6787;
-    --line: rgba(20, 27, 52, 0.12);
+    --bg: #faf7f2;
+    --bg-2: #f1ece2;
+    --card: rgba(255, 255, 255, 0.82);
+    --card-solid: #fffdf9;
+    --ink: #1c1a17;
+    --muted: #6b6357;
+    --line: rgba(28, 26, 23, 0.12);
     --brand: #5b4bdb;
     --brand-2: #0aa7d6;
     --brand-ink: #ffffff;
-    --accent: #ff6b4a;
-    --accent-2: #e09a00;
+    --accent: #e8663f;
+    --accent-2: #c98a00;
     --ok: #0f9d6b;
     --bad: #d64545;
     --okbg: rgba(15, 157, 107, 0.12);
     --badbg: rgba(214, 69, 69, 0.12);
-    --shadow: 0 10px 30px rgba(20, 27, 52, 0.12);
-    --glow: 0 0 24px rgba(91, 75, 219, 0.25);
+    --shadow: 0 10px 30px rgba(28, 26, 23, 0.12);
+    --glow: 0 0 24px rgba(91, 75, 219, 0.22);
   }
 }
 
 /* Принудительная светлая тема */
 :root[data-theme="light"] {
-  --bg: #f4f6ff;
-  --bg-2: #e9edff;
-  --card: rgba(255, 255, 255, 0.85);
-  --card-solid: #ffffff;
-  --ink: #141b34;
-  --muted: #5a6787;
-  --line: rgba(20, 27, 52, 0.12);
+  --bg: #faf7f2;
+  --bg-2: #f1ece2;
+  --card: rgba(255, 255, 255, 0.82);
+  --card-solid: #fffdf9;
+  --ink: #1c1a17;
+  --muted: #6b6357;
+  --line: rgba(28, 26, 23, 0.12);
   --brand: #5b4bdb;
   --brand-2: #0aa7d6;
   --brand-ink: #ffffff;
-  --accent: #ff6b4a;
-  --accent-2: #e09a00;
+  --accent: #e8663f;
+  --accent-2: #c98a00;
   --ok: #0f9d6b;
   --bad: #d64545;
   --okbg: rgba(15, 157, 107, 0.12);
   --badbg: rgba(214, 69, 69, 0.12);
-  --shadow: 0 10px 30px rgba(20, 27, 52, 0.12);
-  --glow: 0 0 24px rgba(91, 75, 219, 0.25);
+  --shadow: 0 10px 30px rgba(28, 26, 23, 0.12);
+  --glow: 0 0 24px rgba(91, 75, 219, 0.22);
 }
 
 /* Принудительная тёмная тема */
@@ -103,12 +103,19 @@ body {
   font-family: var(--font);
   line-height: 1.5;
   background:
-    radial-gradient(900px 500px at 10% -10%, rgba(108, 92, 231, 0.35), transparent 60%),
-    radial-gradient(800px 500px at 100% 0%, rgba(0, 210, 255, 0.25), transparent 55%),
-    radial-gradient(700px 600px at 50% 120%, rgba(255, 122, 89, 0.18), transparent 60%),
+    radial-gradient(900px 500px at 10% -10%, color-mix(in srgb, var(--brand) 35%, transparent), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, color-mix(in srgb, var(--brand-2) 25%, transparent), transparent 55%),
+    radial-gradient(700px 600px at 50% 120%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
     var(--bg);
+  background-size: 140% 140%, 140% 140%, 140% 140%, 100% 100%;
   background-attachment: fixed;
+  animation: bgDrift 24s ease-in-out infinite alternate;
   padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+}
+
+@keyframes bgDrift {
+  0%   { background-position: 0% 0%, 100% 0%, 50% 100%, 0 0; }
+  100% { background-position: 10% 5%, 90% 10%, 45% 95%, 0 0; }
 }
 
 a { color: inherit; }
@@ -122,9 +129,10 @@ h1 {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  text-wrap: balance;
 }
 
-.lead { margin: 0 0 18px; color: var(--muted); max-width: 60ch; }
+.lead { margin: 0 0 18px; color: var(--muted); max-width: 60ch; text-wrap: pretty; }
 
 .wrap { width: min(1000px, 100%); margin: 0 auto; padding: 0 16px; }
 
@@ -203,12 +211,18 @@ button { font: inherit; color: inherit; }
 .btn:active { transform: translateY(1px) scale(0.99); }
 
 .btn.main {
-  background: linear-gradient(135deg, var(--brand), var(--brand-2));
+  background: linear-gradient(135deg, var(--brand), var(--brand-2), var(--brand));
+  background-size: 200% 100%;
+  background-position: 0% 50%;
   border-color: transparent;
   color: var(--brand-ink);
   box-shadow: var(--glow);
+  transition: transform 0.12s, background-position 0.4s ease, box-shadow 0.2s, filter 0.2s;
 }
-.btn.main:hover { filter: brightness(1.1); }
+.btn.main:hover {
+  background-position: 100% 50%;
+  filter: brightness(1.08);
+}
 
 .btn:focus-visible,
 .chip:focus-visible,
@@ -255,6 +269,7 @@ summary:focus-visible,
   cursor: pointer;
   transform-style: preserve-3d;
   transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
 }
 .card.flipped { transform: rotateY(180deg); }
 
@@ -274,6 +289,7 @@ summary:focus-visible,
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   overflow: auto;
+  transition: box-shadow 0.25s ease;
 }
 
 .front {
@@ -289,6 +305,28 @@ summary:focus-visible,
   transform: rotateY(180deg);
   border-color: transparent;
   box-shadow: var(--shadow), var(--glow);
+}
+
+.card:hover .front,
+.card:hover .back {
+  box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--brand-2) 30%, transparent);
+}
+
+.back::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255,255,255,0.18), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(0,0,0,0.12), transparent 50%);
+  pointer-events: none;
+  mix-blend-mode: overlay;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .scene:hover .card:not(.flipped) { transform: rotateY(-4deg) rotateX(2deg); }
+  .scene:hover .card.flipped     { transform: rotateY(176deg) rotateX(-2deg); }
 }
 
 .big {
@@ -347,12 +385,29 @@ summary:focus-visible,
 
 .progress { width: min(640px, 100%); margin-top: 22px; }
 .bar { height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; }
-.bar > div {
+.bar > div,
+.goal-bar > div {
+  position: relative;
   height: 100%;
   width: 0;
   background: linear-gradient(90deg, var(--ok), var(--brand-2));
   box-shadow: 0 0 16px var(--ok);
   transition: width 0.3s ease;
+  overflow: hidden;
+}
+.bar > div::after,
+.goal-bar > div::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.45) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: shine 2.4s ease-in-out infinite;
+}
+@keyframes shine {
+  0%   { transform: translateX(-100%); }
+  60%  { transform: translateX(100%); }
+  100% { transform: translateX(100%); }
 }
 .stats { display: flex; justify-content: space-between; margin-top: 6px; font-size: 0.9rem; color: var(--muted); }
 
@@ -504,7 +559,14 @@ footer {
   .scene.celebrate .face,
   .scene.celebrate .check,
   .scene.slide,
-  .opt.bad { animation: none; }
+  .opt.bad,
+  body,
+  .bar > div::after,
+  .goal-bar > div::after,
+  .flame-progress.is-lit,
+  .flame-progress.is-lit .flame-icon,
+  .flame-count.bump,
+  .ach.got { animation: none; }
 }
 
 /* ---------- Огонёк учёбы ---------- */
@@ -535,11 +597,31 @@ footer {
   border-color: var(--accent);
   background: linear-gradient(135deg, rgba(255, 122, 89, 0.18), rgba(255, 209, 102, 0.12));
   box-shadow: 0 0 22px rgba(255, 122, 89, 0.35);
+  animation: flamePulse 2.8s ease-in-out infinite;
 }
 
-.flame-icon { font-size: 1.4rem; line-height: 1; }
+@keyframes flamePulse {
+  0%, 100% { box-shadow: 0 0 22px rgba(255, 122, 89, 0.35); transform: scale(1); }
+  50%      { box-shadow: 0 0 30px rgba(255, 122, 89, 0.55); transform: scale(1.03); }
+}
+
+.flame-icon { font-size: 1.4rem; line-height: 1; display: inline-block; }
+.flame-progress.is-lit .flame-icon {
+  animation: flameFlicker 1.8s ease-in-out infinite;
+}
+@keyframes flameFlicker {
+  0%, 100% { transform: rotate(-2deg) scale(1); }
+  50%      { transform: rotate(2deg) scale(1.06); }
+}
+
 .flame-count { font-weight: 800; font-size: 0.95rem; color: var(--accent-2); }
 .flame-progress:not(.is-lit) .flame-count { display: none; }
+.flame-count.bump { animation: countBump 0.35s ease-out; }
+@keyframes countBump {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
 
 /* Модалка огонька */
 body.modal-open { overflow: hidden; }
@@ -644,13 +726,6 @@ body.modal-open { overflow: hidden; }
 .goal.done { border-color: var(--ok); background: var(--okbg); }
 .goal-title { font-weight: 800; margin-bottom: 8px; }
 .goal-bar { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
-.goal-bar > div {
-  height: 100%;
-  width: 0;
-  background: linear-gradient(90deg, var(--ok), var(--brand-2));
-  box-shadow: 0 0 12px var(--ok);
-  transition: width 0.3s ease;
-}
 .goal-num { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
 
 .ach-list {
@@ -678,6 +753,7 @@ body.modal-open { overflow: hidden; }
   border-color: var(--accent-2);
   background: linear-gradient(135deg, rgba(255, 209, 102, 0.14), rgba(255, 122, 89, 0.1));
   box-shadow: 0 0 22px rgba(255, 209, 102, 0.25);
+  animation: achPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4);
 }
 .ach.got:hover { transform: translateY(-2px); }
 .ach.got .ach-medal { filter: drop-shadow(0 0 8px var(--accent-2)); }
@@ -685,6 +761,12 @@ body.modal-open { overflow: hidden; }
 .ach-title { font-weight: 800; }
 .ach-desc { font-size: 0.85rem; color: var(--muted); }
 .ach-date { font-size: 0.75rem; color: var(--muted); }
+
+@keyframes achPop {
+  0%   { transform: scale(0.85); opacity: 0; }
+  60%  { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); }
+}
 
 @media (max-width: 700px) {
   .goal-list { grid-template-columns: 1fr; }
@@ -707,56 +789,807 @@ body.modal-open { overflow: hidden; }
   cursor: pointer;
   transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
 }
-.theme-toggle:hover {
-  border-color: var(--brand-2);
-  box-shadow: var(--glow);
-  transform: translateY(-1px);
-}
-.theme-toggle:active { transform: translateY(1px) scale(0.97); }
-.theme-toggle:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
-
-/* ---------- Переключатель темы ---------- */
-.theme-toggle {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  backdrop-filter: blur(8px);
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
-}
 .theme-toggle:hover { border-color: var(--brand-2); box-shadow: var(--glow); transform: translateY(-1px); }
 .theme-toggle:active { transform: translateY(1px) scale(0.97); }
 .theme-toggle:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
 
-/* Кнопка установки приложения */
-.install-btn { margin-top: 12px; }
 
-/* Явные темы (если ещё не добавлял) */
-:root[data-theme="light"] {
-  --bg: #f4f6ff; --bg-2: #e9edff; --card: rgba(255,255,255,0.85); --card-solid: #ffffff;
-  --ink: #141b34; --muted: #5a6787; --line: rgba(20,27,52,0.12);
-  --brand: #5b4bdb; --brand-2: #0aa7d6; --brand-ink: #ffffff;
-  --accent: #ff6b4a; --accent-2: #e09a00;
-  --ok: #0f9d6b; --bad: #d64545;
-  --okbg: rgba(15,157,107,0.12); --badbg: rgba(214,69,69,0.12);
-  --shadow: 0 10px 30px rgba(20,27,52,0.12);
-  --glow: 0 0 24px rgba(91,75,219,0.25);
+
+
+
+
+
+/* =========================================================
+   ЭКСПЕРИМЕНТ: переливания и краски
+   ========================================================= */
+
+/* 1. Анимированный градиент на заголовке h1 */
+h1 {
+  background: linear-gradient(90deg, var(--ink), var(--brand-2), var(--brand), var(--accent), var(--ink));
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: h1Flow 9s linear infinite;
 }
-:root[data-theme="dark"] {
-  --bg: #0b1020; --bg-2: #121a33; --card: rgba(255,255,255,0.06); --card-solid: #16203a;
-  --ink: #eaf2ff; --muted: #9fb0d0; --line: rgba(255,255,255,0.12);
-  --brand: #6c5ce7; --brand-2: #00d2ff; --brand-ink: #ffffff;
-  --accent: #ff7a59; --accent-2: #ffd166;
-  --ok: #2ee6a6; --bad: #ff5d7a;
-  --okbg: rgba(46,230,166,0.14); --badbg: rgba(255,93,122,0.14);
-  --shadow: 0 10px 30px rgba(0,0,0,0.45);
-  --glow: 0 0 24px rgba(108,92,231,0.45);
+@keyframes h1Flow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+/* 2. Бренд тоже переливается */
+.brand {
+  background: linear-gradient(90deg, var(--brand-2), var(--accent), var(--brand), var(--brand-2));
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: h1Flow 7s linear infinite;
+}
+
+/* 3. Активная ссылка nav — лёгкий перелив градиента */
+nav a[aria-current="page"] {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2), var(--brand));
+  background-size: 200% 100%;
+  animation: navFlow 4s ease-in-out infinite alternate;
+}
+@keyframes navFlow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+
+/* 4. Чипы — перелив при наведении и активном состоянии */
+.chip[aria-pressed="true"] {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2), var(--brand));
+  background-size: 200% 100%;
+  animation: navFlow 4s ease-in-out infinite alternate;
+}
+.chip:hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 25%, transparent), color-mix(in srgb, var(--brand-2) 25%, transparent));
+}
+
+/* 5. Карточка слова: цветное свечение по краям при наведении */
+.scene:hover .front {
+  border-color: color-mix(in srgb, var(--brand-2) 70%, var(--line));
+  box-shadow:
+    var(--shadow),
+    0 0 0 1px color-mix(in srgb, var(--brand-2) 45%, transparent),
+    0 0 32px color-mix(in srgb, var(--brand-2) 35%, transparent);
+}
+
+/* 6. Оборот карточки — живой градиент */
+.back {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2), var(--accent), var(--brand));
+  background-size: 300% 300%;
+  animation: cardBackFlow 10s ease-in-out infinite;
+}
+@keyframes cardBackFlow {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* 7. Прогресс-бар: цветной градиент + пульсация свечения */
+.bar > div,
+.goal-bar > div {
+  background: linear-gradient(90deg, var(--ok), var(--brand-2), var(--brand), var(--accent));
+  background-size: 200% 100%;
+  animation: barFlow 4s linear infinite;
+}
+@keyframes barFlow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+/* 8. Огонёк: более тёплое свечение и «дыхание» */
+.flame-progress.is-lit {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--accent) 22%, transparent),
+    color-mix(in srgb, var(--accent-2) 18%, transparent),
+    color-mix(in srgb, var(--accent) 22%, transparent));
+  background-size: 200% 200%;
+  animation: flamePulse 2.8s ease-in-out infinite, flameBg 6s ease-in-out infinite;
+}
+@keyframes flameBg {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+
+/* 9. Достижения: золотое переливание у полученных */
+.ach.got {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--accent-2) 18%, transparent),
+    color-mix(in srgb, var(--accent) 14%, transparent),
+    color-mix(in srgb, var(--accent-2) 18%, transparent));
+  background-size: 200% 200%;
+  animation: achPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4), achFlow 6s ease-in-out infinite;
+}
+@keyframes achFlow {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+
+/* 10. Кнопка «main» — перелив уже есть, усилим свечение при наведении */
+.btn.main:hover {
+  box-shadow: var(--glow), 0 0 28px color-mix(in srgb, var(--brand-2) 45%, transparent);
+}
+
+/* 11. Фон: добавим ещё один слой с лёгким переливом */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(600px 400px at 20% 30%, color-mix(in srgb, var(--brand) 18%, transparent), transparent 65%),
+    radial-gradient(500px 350px at 80% 70%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 65%);
+  animation: auraDrift 18s ease-in-out infinite alternate;
+  opacity: 0.9;
+}
+@keyframes auraDrift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(2%, -2%, 0) scale(1.05); }
+}
+
+/* 12. Уважение к reduce-motion */
+@media (prefers-reduced-motion: reduce) {
+  h1, .brand, nav a[aria-current="page"], .chip[aria-pressed="true"],
+  .back, .bar > div, .goal-bar > div, .flame-progress.is-lit,
+  .ach.got, body::before {
+    animation: none;
+  }
+}
+
+
+
+/* ---------- Кастомные цели ---------- */
+.custom-goals-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.custom-goal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  backdrop-filter: blur(8px);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  max-width: 260px;
+}
+.custom-goal-chip:hover {
+  border-color: var(--brand-2);
+  box-shadow: var(--glow);
+  transform: translateY(-1px);
+}
+.custom-goal-chip:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 3px;
+}
+
+/* Активная (не выполнена) — красное свечение */
+.custom-goal-chip.active {
+  border-color: var(--bad);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--bad) 16%, transparent),
+    color-mix(in srgb, var(--bad) 8%, transparent));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--bad) 45%, transparent);
+  animation: goalPulseBad 2.6s ease-in-out infinite;
+}
+.custom-goal-chip.active:hover {
+  border-color: var(--bad);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--bad) 55%, transparent);
+}
+@keyframes goalPulseBad {
+  0%, 100% { box-shadow: 0 0 16px color-mix(in srgb, var(--bad) 40%, transparent); }
+  50%      { box-shadow: 0 0 26px color-mix(in srgb, var(--bad) 60%, transparent); }
+}
+
+/* Выполнена — зелёное свечение */
+.custom-goal-chip.done {
+  border-color: var(--ok);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ok) 18%, transparent),
+    color-mix(in srgb, var(--ok) 8%, transparent));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ok) 45%, transparent);
+  animation: goalPulseOk 2.6s ease-in-out infinite;
+}
+.custom-goal-chip.done:hover {
+  border-color: var(--ok);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--ok) 55%, transparent);
+}
+@keyframes goalPulseOk {
+  0%, 100% { box-shadow: 0 0 16px color-mix(in srgb, var(--ok) 40%, transparent); }
+  50%      { box-shadow: 0 0 26px color-mix(in srgb, var(--ok) 60%, transparent); }
+}
+
+.custom-goal-chip .cg-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+}
+
+.custom-goal-chip .cg-bar {
+  width: 60px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+  flex: none;
+}
+.custom-goal-chip .cg-bar > div {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--ok), var(--brand-2), var(--brand));
+  background-size: 200% 100%;
+  animation: barFlow 4s linear infinite;
+  transition: width 0.3s ease;
+}
+
+.custom-goal-chip.active .cg-bar > div {
+  background: linear-gradient(90deg, var(--bad), var(--accent));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--bad) 50%, transparent);
+}
+.custom-goal-chip.done .cg-bar > div {
+  background: linear-gradient(90deg, var(--ok), var(--brand-2));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ok) 50%, transparent);
+}
+.custom-goal-chip.active .cg-num { color: color-mix(in srgb, var(--bad) 80%, var(--muted)); }
+.custom-goal-chip.done .cg-num   { color: color-mix(in srgb, var(--ok) 80%, var(--muted)); }
+
+.custom-goal-chip .cg-num {
+  color: var(--muted);
+  font-size: 0.75rem;
+  flex: none;
+}
+
+.custom-goal-chip .cg-del {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+.custom-goal-chip .cg-del:hover {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* Кнопка «+ цель» */
+.custom-goal-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px dashed var(--line);
+  background: var(--card);
+  backdrop-filter: blur(8px);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s, color 0.2s;
+}
+
+/* Есть активные (невыполненные) цели — красное свечение */
+.custom-goal-add.has-active {
+  border-color: var(--bad);
+  border-style: solid;
+  color: var(--bad);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--bad) 16%, transparent),
+    color-mix(in srgb, var(--bad) 8%, transparent));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--bad) 45%, transparent);
+  animation: goalPulseBad 2.6s ease-in-out infinite;
+}
+.custom-goal-add.has-active:hover {
+  border-color: var(--bad);
+  color: var(--bad);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--bad) 55%, transparent);
+}
+
+/* Все цели выполнены — зелёное свечение */
+.custom-goal-add.all-done {
+  border-color: var(--ok);
+  border-style: solid;
+  color: var(--ok);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ok) 18%, transparent),
+    color-mix(in srgb, var(--ok) 8%, transparent));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ok) 45%, transparent);
+  animation: goalPulseOk 2.6s ease-in-out infinite;
+}
+.custom-goal-add.all-done:hover {
+  border-color: var(--ok);
+  color: var(--ok);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--ok) 55%, transparent);
+}
+
+@keyframes goalPulseBad {
+  0%, 100% { box-shadow: 0 0 16px color-mix(in srgb, var(--bad) 40%, transparent); }
+  50%      { box-shadow: 0 0 26px color-mix(in srgb, var(--bad) 60%, transparent); }
+}
+@keyframes goalPulseOk {
+  0%, 100% { box-shadow: 0 0 16px color-mix(in srgb, var(--ok) 40%, transparent); }
+  50%      { box-shadow: 0 0 26px color-mix(in srgb, var(--ok) 60%, transparent); }
+}
+
+.custom-goal-add:hover {
+  border-color: var(--brand-2);
+  color: var(--ink);
+  box-shadow: var(--glow);
+  transform: translateY(-1px);
+}
+.custom-goal-add:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 3px;
+}
+
+/* Модалка создания цели */
+.cg-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.cg-modal[hidden] { display: none; }
+.cg-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 18, 0.55);
+  backdrop-filter: blur(10px);
+}
+.cg-modal-card {
+  position: relative;
+  width: min(420px, 100%);
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card-solid);
+  box-shadow: var(--shadow);
+}
+.cg-modal-title { margin: 0 0 12px; font-size: 1.15rem; }
+.cg-field { display: grid; gap: 6px; margin-bottom: 12px; }
+.cg-field label { font-size: 0.85rem; color: var(--muted); font-weight: 700; }
+.cg-field input,
+.cg-field select {
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--ink);
+  width: 100%;
+  margin: 0;
+}
+.cg-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+.cg-error { color: var(--bad); font-size: 0.85rem; min-height: 1.2em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .custom-goal-chip,
+  .custom-goal-chip .cg-bar > div,
+  .custom-goal-add { animation: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .custom-goal-add.has-active,
+  .custom-goal-add.all-done { animation: none; }
+}
+
+@media (max-width: 560px) {
+  .custom-goal-chip .cg-title { max-width: 80px; }
+  .custom-goal-chip { max-width: 200px; }
+}
+
+/* Список целей внутри модалки */
+.cg-list { display: grid; gap: 10px; margin-bottom: 14px; }
+.cg-empty { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; }
+
+.cg-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: var(--bg-2);
+}
+.cg-item.done { border-color: var(--ok); background: var(--okbg); }
+.cg-item-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.cg-item-title { font-weight: 800; font-size: 0.92rem; overflow-wrap: anywhere; }
+.cg-item-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.cg-item-bar > div { height: 100%; background: linear-gradient(90deg, var(--ok), var(--brand-2)); transition: width 0.3s ease; }
+.cg-item-num { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+
+.cg-divider { height: 1px; background: var(--line); margin: 6px 0 14px; }
+.cg-subtitle { margin: 0 0 10px; font-size: 0.95rem; }
+
+.cg-item .cg-del {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+.cg-item .cg-del:hover {
+  border-color: var(--bad);
+  color: var(--bad);
+  background: var(--badbg);
+}
+.cg-item .cg-del:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 3px;
+}
+
+
+/* =========================================================
+   КОТ-ПОМОЩНИК (сбоку от контента, покадровая анимация)
+   ========================================================= */
+.cat-pet {
+  position: fixed;
+  right: max(16px, calc((100vw - 1000px) / 2 - 220px));
+  bottom: 10vh;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  user-select: none;
+}
+
+
+.cat-bubble {
+  pointer-events: auto;
+  max-width: 260px;
+  padding: 10px 14px;
+  border-radius: 16px 16px 4px 16px;
+  border: 1px solid var(--line);
+  background: var(--card-solid);
+  color: var(--ink);
+  font-size: 0.88rem;
+  line-height: 1.35;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.cat-bubble.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.cat-body {
+  pointer-events: auto;
+  position: relative;
+  width: clamp(120px, 14vw, 200px);
+  height: clamp(120px, 14vw, 200px);
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  padding: 0;
+  transition: transform 0.2s ease;
+  animation: catFloat 4s ease-in-out infinite;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.25));
+}
+
+.cat-body:hover { transform: translateY(-4px); }
+.cat-body:active { transform: scale(0.96); }
+.cat-body:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+
+/* Скрываем кота, когда места справа нет (узкие экраны) */
+@media (max-width: 1200px) {
+  .cat-pet {
+    display: none;
+  }
+}
+
+.cat-body:hover { transform: translateY(-4px); }
+.cat-body:active { transform: scale(0.96); }
+.cat-body:focus-visible {
+  outline: 3px solid var(--accent-2);
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+
+@keyframes catFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+.cat-gif {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* Реакции */
+.cat-body.happy .cat-gif { animation: catHappy 0.6s ease; }
+.cat-body.sad   .cat-gif { animation: catSad 0.6s ease; }
+
+@keyframes catHappy {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(1.1) rotate(-4deg); }
+  60%  { transform: scale(1.05) rotate(4deg); }
+  100% { transform: scale(1); }
+}
+@keyframes catSad {
+  0%   { transform: translateY(0); }
+  30%  { transform: translateY(4px) scale(0.96); }
+  60%  { transform: translateY(2px) scale(0.97); }
+  100% { transform: translateY(0); }
+}
+
+/* Поза по вкладке */
+.cat-body[data-tab="words"]    .cat-gif { transform: rotate(-2deg); }
+.cat-body[data-tab="grammar"]  .cat-gif { transform: rotate(2deg) translateY(1px); }
+.cat-body[data-tab="practice"] .cat-gif { transform: rotate(0deg) scale(1.03); }
+.cat-body[data-tab="goals"]    .cat-gif { transform: rotate(-1deg) scale(0.98); }
+
+/* Мобильная версия — компактно в углу */
+@media (max-width: 768px) {
+  .cat-pet {
+    right: 10px;
+    bottom: 10px;
+    gap: 6px;
+  }
+  .cat-body {
+    width: 80px;
+    height: 80px;
+  }
+  .cat-bubble {
+    max-width: 200px;
+    font-size: 0.8rem;
+    padding: 8px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-body,
+  .cat-gif,
+  .cat-body.happy .cat-gif,
+  .cat-body.sad .cat-gif { animation: none; }
+}
+
+/* =========================================================
+   ИГРА С КОТОМ: «Собери слово»
+   ========================================================= */
+.cat-game-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.cat-game-modal[hidden] { display: none; }
+
+.cat-game-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 18, 0.55);
+  backdrop-filter: blur(10px);
+}
+
+.cat-game-card {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card-solid);
+  box-shadow: var(--shadow);
+}
+
+.cat-game-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.cat-game-title { margin: 0; font-size: 1.2rem; }
+
+.cat-game-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.cat-game-stars {
+  font-weight: 800;
+  color: var(--accent-2);
+  white-space: nowrap;
+}
+
+.cat-game-task {
+  text-align: center;
+  margin-bottom: 12px;
+}
+.cat-game-ru {
+  font-size: clamp(1.4rem, 5vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.cat-game-hintline {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.cat-game-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px 0 16px;
+}
+.mem-slot {
+  width: 42px;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 1.2rem;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.2s, background 0.2s, transform 0.1s;
+}
+.mem-slot.filled {
+  border-color: var(--brand-2);
+  background: color-mix(in srgb, var(--brand-2) 12%, var(--bg-2));
+}
+.mem-slot.fixed {
+  border-color: var(--accent-2);
+  background: color-mix(in srgb, var(--accent-2) 18%, var(--bg-2));
+  cursor: default;
+}
+.mem-slot.ok { border-color: var(--ok); background: var(--okbg); }
+.mem-slot.bad { border-color: var(--bad); background: var(--badbg); }
+
+.cat-game-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.mem-tile {
+  min-width: 42px;
+  height: 48px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-weight: 900;
+  font-size: 1.2rem;
+  cursor: pointer;
+  color: var(--ink);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.1s, opacity 0.2s;
+}
+.mem-tile:hover:not(:disabled) {
+  border-color: var(--brand-2);
+  box-shadow: var(--glow);
+  transform: translateY(-2px);
+}
+.mem-tile:active:not(:disabled) { transform: translateY(1px); }
+.mem-tile:disabled { opacity: 0.25; cursor: default; }
+
+.cat-game-fb {
+  text-align: center;
+  min-height: 1.4em;
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+.cat-game-fb.ok { color: var(--ok); }
+.cat-game-fb.bad { color: var(--bad); }
+
+.cat-game-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.cat-game-note {
+  margin: 14px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.cat-game-hintbox {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-2);
+  background: color-mix(in srgb, var(--accent-2) 12%, transparent);
+  font-size: 0.9rem;
+  display: none;
+}
+.cat-game-hintbox.show { display: block; }
+
+.cat-bulb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: var(--accent-2);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.1s;
+}
+.cat-bulb-btn:hover:not(:disabled) {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-2) 45%, transparent);
+  transform: translateY(-1px);
+}
+.cat-bulb-btn:disabled { opacity: 0.45; cursor: default; }
+
+@media (max-width: 560px) {
+  .mem-slot, .mem-tile { width: 36px; min-width: 36px; height: 42px; font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mem-slot, .mem-tile, .cat-bulb-btn { transition: none; }
 }
