@@ -1316,10 +1316,20 @@ body::before {
   border-radius: 50%;
 }
 
-/* Скрываем кота, когда места справа нет (узкие экраны) */
-@media (max-width: 1200px) {
+@media (max-width: 768px) {
   .cat-pet {
-    display: none;
+    right: 10px;
+    bottom: 10px;
+    gap: 6px;
+  }
+  .cat-body {
+    width: 80px;
+    height: 80px;
+  }
+  .cat-bubble {
+    max-width: 180px;
+    font-size: 0.78rem;
+    padding: 8px 10px;
   }
 }
 
