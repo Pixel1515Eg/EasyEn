@@ -160,8 +160,9 @@ try {
 
  
 
-    /* ---------- Огонёк учёбы: серия дней ---------- */
+  /* ---------- Огонёк учёбы: серия дней (условия сбрасываются раз в сутки) ---------- */
   const STREAK_KEY = "el:streak";
+  const DAILY_KEY = "el:daily";
 
   function todayStr() {
     const d = new Date();
@@ -178,6 +179,7 @@ try {
     return d.getFullYear() + "-" + m + "-" + day;
   }
 
+  // Серия дней
   let streak = { count: 0, last: "" };
   try {
     const s = JSON.parse(localStorage.getItem(STREAK_KEY) || "{}");
@@ -190,13 +192,51 @@ try {
     try { localStorage.setItem(STREAK_KEY, JSON.stringify(streak)); } catch (e) {}
   }
 
+  // Дневные счётчики: сбрасываются при смене даты
+  let daily = { date: "", viewed: [], learned: [], grammar: [], quiz: false };
+
+  try {
+    const d = JSON.parse(localStorage.getItem(DAILY_KEY) || "{}");
+    if (d && typeof d === "object") {
+      daily = {
+        date: typeof d.date === "string" ? d.date : "",
+        viewed: Array.isArray(d.viewed) ? d.viewed.filter((x) => typeof x === "string").slice(0, 30000) : [],
+        learned: Array.isArray(d.learned) ? d.learned.filter((x) => typeof x === "string").slice(0, 30000) : [],
+        grammar: Array.isArray(d.grammar) ? d.grammar.filter((x) => Number.isInteger(x)).slice(0, 1000) : [],
+        quiz: d.quiz === true
+      };
+    }
+  } catch (e) {}
+
+  function saveDaily() {
+    try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch (e) {}
+  }
+
+  function resetDailyIfNeeded() {
+    const today = todayStr();
+    if (daily.date !== today) {
+      daily = { date: today, viewed: [], learned: [], grammar: [], quiz: false };
+      saveDaily();
+    }
+  }
+
+  function dailyConditionsMet() {
+    resetDailyIfNeeded();
+    return daily.viewed.length >= 20 &&
+           daily.learned.length >= 10 &&
+           daily.grammar.length >= 2 &&
+           daily.quiz === true;
+  }
+
+  // Совместимость: старое имя функции
   function flameConditionsMet() {
-    return viewedWords.size >= 20 && learned.size >= 10 && passedGrammar.size >= 2 && passedWordsQuiz;
+    return dailyConditionsMet();
   }
 
   function updateStreak() {
+    resetDailyIfNeeded();
     const today = todayStr();
-    const met = flameConditionsMet();
+    const met = dailyConditionsMet();
 
     if (met && streak.last !== today) {
       if (streak.last === yesterdayStr()) streak.count = Math.max(0, streak.count) + 1;
@@ -229,7 +269,7 @@ try {
     '<div class="flame-modal-card" role="dialog" aria-modal="true" aria-labelledby="flameModalTitle">' +
       '<button type="button" class="flame-modal-close" aria-label="Закрыть">✕</button>' +
       '<h2 class="flame-modal-title" id="flameModalTitle">Огонёк учёбы</h2>' +
-      '<p class="flame-modal-lead">Занимайся каждый день. День засчитывается, когда выполнены все условия. Пропустил день — серия сбрасывается.</p>' +
+      '<p class="flame-modal-lead">Занимайся каждый день. День засчитывается, когда выполнены все условия. Пропустил день — серия сбрасывается. Условия нужно выполнить заново каждый день.</p>' +
       '<ul class="flame-modal-list">' +
         '<li data-cond="words">Посмотреть перевод 20 слов</li>' +
         '<li data-cond="learned">Выучить 10 слов через повторение</li>' +
@@ -262,11 +302,12 @@ try {
         : "Серия пока не начата — выполни условия сегодня.";
     }
 
+    resetDailyIfNeeded();
     const cond = {
-      words: viewedWords.size >= 20,
-      learned: learned.size >= 10,
-      grammar: passedGrammar.size >= 2,
-      quiz: passedWordsQuiz
+      words: daily.viewed.length >= 20,
+      learned: daily.learned.length >= 10,
+      grammar: daily.grammar.length >= 2,
+      quiz: daily.quiz
     };
 
     flameModal.querySelectorAll(".flame-modal-list li").forEach((li) => {
@@ -316,14 +357,14 @@ try {
   }
 
   function save() {
-  try {
-    localStorage.setItem("el:known", JSON.stringify([...known]));
-    localStorage.setItem("el:best", JSON.stringify(best));
-    localStorage.setItem("el:review", JSON.stringify([...review]));
-    localStorage.setItem("el:learned", JSON.stringify([...learned]));
-  } catch (e) {}
-  updateFlame();
-}
+    try {
+      localStorage.setItem("el:known", JSON.stringify([...known]));
+      localStorage.setItem("el:best", JSON.stringify(best));
+      localStorage.setItem("el:review", JSON.stringify([...review]));
+      localStorage.setItem("el:learned", JSON.stringify([...learned]));
+    } catch (e) {}
+    updateFlame();
+  }
 
   function speak(text) {
     if (!("speechSynthesis" in window)) return;
@@ -433,20 +474,23 @@ try {
 
   $("wSelect").addEventListener("change", () => wTopicSet($("wSelect").value));
 
-  wCard.addEventListener("click", () => {
-  wCard.classList.toggle("flipped");
+    wCard.addEventListener("click", () => {
+    wCard.classList.toggle("flipped");
 
-  if (wCard.classList.contains("flipped")) {
-    const en = ALL[wOrder[wPos]].en;
-    if (!viewedWords.has(en)) {
-      viewedWords.add(en);
-      saveFlame();
-      refreshViewed();
+    if (wCard.classList.contains("flipped")) {
+      const en = ALL[wOrder[wPos]].en;
+      if (!viewedWords.has(en)) {
+        viewedWords.add(en);
+        resetDailyIfNeeded();
+        if (!daily.viewed.includes(en)) {
+          daily.viewed.push(en);
+          saveDaily();
+        }
+        saveFlame();
+        refreshViewed();
+      }
     }
-  }
-});
-
-  
+  });
 
   $("wPrev").addEventListener("click", () => wGo(-1));
   $("wNext").addEventListener("click", () => { if (!wBusy) wGo(1); });
@@ -513,8 +557,13 @@ try {
 
   const en = ALL[wOrder[wPos]].en;
 
-  if (wTopic === REVIEW && review.has(en)) {
+    if (wTopic === REVIEW && review.has(en)) {
     learned.add(en);
+    resetDailyIfNeeded();
+    if (!daily.learned.includes(en)) {
+      daily.learned.push(en);
+      saveDaily();
+    }
     review.delete(en);
     refreshReview();
   }
@@ -829,15 +878,23 @@ try {
       const sameLesson = Number.isInteger(lessonId) &&
         run.qs.every((q) => q.lesson === lessonId);
 
-      if (sameLesson && readLessons.has(lessonId)) {
+            if (sameLesson && readLessons.has(lessonId)) {
         passedGrammar.add(lessonId);
+        resetDailyIfNeeded();
+        if (!daily.grammar.includes(lessonId)) {
+          daily.grammar.push(lessonId);
+          saveDaily();
+        }
         saveFlame();
       }
     }
 
     // Слова: один раунд из 10 вопросов, минимум 8 правильных.
-    if (mode === "words" && n === 10 && s >= 8) {
+        if (mode === "words" && n === 10 && s >= 8) {
       passedWordsQuiz = true;
+      resetDailyIfNeeded();
+      daily.quiz = true;
+      saveDaily();
       saveFlame();
     }
 
@@ -896,6 +953,243 @@ try {
       });
     }
   }
+
+
+     /* ---------- Кастомные цели пользователя ---------- */
+  const CUSTOM_GOALS_KEY = "el:customGoals";
+  const MAX_CUSTOM_GOALS = 20;
+
+  const GOAL_TYPES = {
+    learned: { label: "Выученные слова", cur: () => learned.size, defMax: 10 },
+    viewed:  { label: "Просмотренные слова", cur: () => viewedWords.size, defMax: 20 },
+    grammar: { label: "Темы грамматики", cur: () => passedGrammar.size, defMax: 2 },
+    quiz:    { label: "Раунды заданий", cur: () => quizzesDone, defMax: 10 },
+    streak:  { label: "Дней подряд", cur: () => streak.count, defMax: 7 },
+    review:  { label: "Слов в повторении", cur: () => review.size, defMax: 10 }
+  };
+
+  let customGoals = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_GOALS_KEY) || "[]");
+    if (Array.isArray(raw)) {
+      customGoals = raw
+        .filter((g) => g && typeof g === "object" &&
+          typeof g.id === "string" && g.id.length <= 40 &&
+          typeof g.title === "string" && g.title.trim() &&
+          typeof g.type === "string" && GOAL_TYPES[g.type] &&
+          Number.isInteger(g.max) && g.max > 0 && g.max <= 100000)
+        .map((g) => ({
+          id: g.id,
+          title: g.title.trim().slice(0, 60),
+          type: g.type,
+          max: g.max,
+          start: Number.isInteger(g.start) && g.start >= 0 ? g.start : 0
+        }))
+        .slice(0, MAX_CUSTOM_GOALS);
+    }
+  } catch (e) {}
+
+  function saveCustomGoals() {
+    try { localStorage.setItem(CUSTOM_GOALS_KEY, JSON.stringify(customGoals)); } catch (e) {}
+  }
+
+  // Одна кнопка «+ цель» рядом с огоньком
+  const goalsBar = document.createElement("div");
+  goalsBar.id = "customGoalsBar";
+  goalsBar.className = "custom-goals-bar";
+  goalsBar.setAttribute("aria-label", "Мои цели");
+
+  const addGoalBtn = document.createElement("button");
+  addGoalBtn.type = "button";
+  addGoalBtn.className = "custom-goal-add";
+  addGoalBtn.setAttribute("aria-label", "Открыть мои цели");
+  addGoalBtn.textContent = "+ цель";
+  goalsBar.appendChild(addGoalBtn);
+
+  const flameParent = flameBox.parentNode;
+  if (flameParent) {
+    const navEl = flameParent.querySelector("nav");
+    if (navEl) flameParent.insertBefore(goalsBar, navEl);
+    else flameParent.appendChild(goalsBar);
+  } else {
+    document.body.appendChild(goalsBar);
+  }
+
+  // Модалка «Твои цели»: список + форма добавления
+  const cgModal = document.createElement("div");
+  cgModal.className = "cg-modal";
+  cgModal.hidden = true;
+  cgModal.innerHTML =
+    '<div class="cg-modal-backdrop"></div>' +
+    '<div class="cg-modal-card" role="dialog" aria-modal="true" aria-labelledby="cgModalTitle">' +
+      '<button type="button" class="flame-modal-close" aria-label="Закрыть">✕</button>' +
+      '<h2 class="cg-modal-title" id="cgModalTitle">Твои цели</h2>' +
+      '<div id="cgList" class="cg-list"></div>' +
+      '<div class="cg-divider"></div>' +
+      '<h3 class="cg-subtitle">Новая цель</h3>' +
+      '<div class="cg-field">' +
+        '<label for="cgTitle">Название</label>' +
+        '<input id="cgTitle" type="text" maxlength="60" placeholder="Например: выучить 50 слов">' +
+      '</div>' +
+      '<div class="cg-field">' +
+        '<label for="cgType">Что считаем</label>' +
+        '<select id="cgType">' +
+          Object.keys(GOAL_TYPES).map((k) =>
+            '<option value="' + k + '">' + esc(GOAL_TYPES[k].label) + "</option>"
+          ).join("") +
+        '</select>' +
+      '</div>' +
+      '<div class="cg-field">' +
+        '<label for="cgMax">Целевое число</label>' +
+        '<input id="cgMax" type="number" min="1" max="100000" value="10">' +
+      '</div>' +
+      '<div class="cg-error" id="cgError"></div>' +
+      '<div class="cg-actions">' +
+        '<button type="button" class="btn" id="cgCancel">Закрыть</button>' +
+        '<button type="button" class="btn main" id="cgSave">Добавить цель</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(cgModal);
+
+  function openGoalsModal() {
+    $("cgTitle").value = "";
+    $("cgType").value = "learned";
+    $("cgMax").value = GOAL_TYPES.learned.defMax;
+    $("cgError").textContent = "";
+    renderCustomGoalsList();
+    cgModal.hidden = false;
+    document.body.classList.add("modal-open");
+    $("cgTitle").focus();
+  }
+
+  function closeGoalsModal() {
+    cgModal.hidden = true;
+    document.body.classList.remove("modal-open");
+  }
+
+  addGoalBtn.addEventListener("click", openGoalsModal);
+
+  cgModal.addEventListener("click", (e) => {
+    if (e.target.closest(".flame-modal-close") ||
+        e.target.classList.contains("cg-modal-backdrop")) {
+      closeGoalsModal();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !cgModal.hidden) closeGoalsModal();
+  });
+
+  $("cgType").addEventListener("change", () => {
+    const t = GOAL_TYPES[$("cgType").value];
+    if (t) $("cgMax").value = t.defMax;
+  });
+
+  $("cgCancel").addEventListener("click", closeGoalsModal);
+
+  $("cgSave").addEventListener("click", () => {
+    const title = $("cgTitle").value.trim().slice(0, 60);
+    const type = $("cgType").value;
+    const max = parseInt($("cgMax").value, 10);
+
+    if (!title) { $("cgError").textContent = "Введи название."; return; }
+    if (!GOAL_TYPES[type]) { $("cgError").textContent = "Неизвестный тип."; return; }
+    if (!Number.isInteger(max) || max < 1 || max > 100000) {
+      $("cgError").textContent = "Число должно быть от 1 до 100000.";
+      return;
+    }
+    if (customGoals.length >= MAX_CUSTOM_GOALS) {
+      $("cgError").textContent = "Достигнут лимит целей (" + MAX_CUSTOM_GOALS + ").";
+      return;
+    }
+
+        customGoals.push({
+      id: "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      title,
+      type,
+      max,
+      start: GOAL_TYPES[type].cur()
+    });
+    saveCustomGoals();
+    $("cgTitle").value = "";
+    $("cgError").textContent = "";
+    renderCustomGoalsList();
+    renderCustomGoals();
+  });
+
+    // Список целей внутри модалки
+  function renderCustomGoalsList() {
+    const box = $("cgList");
+    if (!box) return;
+
+    if (!customGoals.length) {
+      box.innerHTML = '<p class="cg-empty">Пока нет целей. Добавь первую ниже.</p>';
+      return;
+    }
+
+    box.innerHTML = customGoals.map((g) => {
+      const t = GOAL_TYPES[g.type];
+      const total = t ? t.cur() : 0;
+      const cur = Math.max(0, total - (g.start || 0));
+      const capped = Math.min(cur, g.max);
+      const pct = g.max ? Math.round((capped / g.max) * 100) : 0;
+      const done = cur >= g.max;
+
+      return (
+        '<div class="cg-item' + (done ? " done" : "") + '">' +
+          '<div class="cg-item-head">' +
+            '<span class="cg-item-title">' + esc(g.title) + "</span>" +
+            '<button type="button" class="cg-del" data-id="' + esc(g.id) + '" aria-label="Удалить цель">✕</button>' +
+          "</div>" +
+          '<div class="cg-item-bar"><div style="width:' + pct + '%"></div></div>' +
+          '<div class="cg-item-num">' + capped + " из " + g.max + (done ? " · выполнено" : "") + "</div>" +
+        "</div>"
+      );
+    }).join("");
+
+    box.querySelectorAll(".cg-del").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        customGoals = customGoals.filter((x) => x.id !== btn.dataset.id);
+        saveCustomGoals();
+        renderCustomGoalsList();
+        renderCustomGoals();
+      });
+    });
+  }
+
+     function renderCustomGoals() {
+    let hasActive = false;
+    let allDone = false;
+
+    if (customGoals.length > 0) {
+      allDone = true;
+      for (const g of customGoals) {
+        const t = GOAL_TYPES[g.type];
+        if (!t) continue;
+        const cur = Math.max(0, t.cur() - (g.start || 0));
+        if (cur >= g.max) {
+          // цель выполнена
+        } else {
+          hasActive = true;
+          allDone = false;
+        }
+      }
+    }
+
+    addGoalBtn.classList.toggle("has-active", hasActive);
+    addGoalBtn.classList.toggle("all-done", !hasActive && allDone);
+
+    if (!cgModal.hidden) renderCustomGoalsList();
+  }
+
+    // Обёртка updateFlame: пересчитываем кнопку «+ цель» при каждом обновлении прогресса
+  const _origUpdateFlame = updateFlame;
+  updateFlame = function () {
+    _origUpdateFlame();
+    renderCustomGoals();
+  };
+
+  renderCustomGoals();
 
   /* ---------- Цели и достижения ---------- */
 /* ---------- Цели (пул из 36, показываем 6 невыполненных) ---------- */
@@ -1162,3 +1456,567 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
   setMode("grammar");
   updateFlame();
   route();
+
+  /* ---------- Кот-помощник (покадровая анимация) ---------- */
+  const CAT_FRAMES = [
+  "cat/cat1.png",
+  "cat/cat2.png",
+  "cat/cat3.png",
+  "cat/cat4.png",
+  "cat/cat5.png"
+];
+  const CAT_FPS = 180; // мс между кадрами, ~7.5 fps
+
+  const catPet = document.createElement("div");
+  catPet.className = "cat-pet";
+  catPet.innerHTML =
+    '<div class="cat-bubble" id="catBubble" aria-live="polite"></div>' +
+    '<button type="button" class="cat-body" id="catBody" data-tab="words" aria-label="Кот-помощник">' +
+      '<img class="cat-gif" src="' + CAT_FRAMES[0] + '" alt="" aria-hidden="true">' +
+    '</button>';
+  document.body.appendChild(catPet);
+
+  const catBubble = catPet.querySelector("#catBubble");
+  const catBody = catPet.querySelector("#catBody");
+  const catImg = catBody.querySelector(".cat-gif");
+  let catHideTimer = null;
+  let catFrameIdx = 0;
+  let catFrameTimer = null;
+
+  function catPlayFrame() {
+    catFrameIdx = (catFrameIdx + 1) % CAT_FRAMES.length;
+    catImg.src = CAT_FRAMES[catFrameIdx];
+  }
+
+  function catStartAnim() {
+    if (catFrameTimer) clearInterval(catFrameTimer);
+    if (reduceMotion()) return;
+    catFrameTimer = setInterval(catPlayFrame, CAT_FPS);
+  }
+
+  function catStopAnim() {
+    if (catFrameTimer) clearInterval(catFrameTimer);
+    catFrameTimer = null;
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) catStopAnim();
+    else catStartAnim();
+  });
+
+  const CAT_LINES = {
+    words: ["Учим слова? Мур!", "Переворачивай карточки.", "Новые слова — это круто."],
+    grammar: ["Грамматика — сила!", "Читай правила внимательно.", "Практика после теории."],
+    practice: ["Проверим знания?", "Удачи в задании!", "Спокойно, ты справишься."],
+    goals: ["Смотри, сколько целей!", "Огонёк ждёт.", "Достижения рядом."],
+    idle: ["Мяу?", "Я тут, если что.", "Продолжим?", "Не забывай про учёбу."]
+  };
+
+  function catSay(text) {
+    catBubble.textContent = text;
+    catBubble.classList.add("show");
+    if (catHideTimer) clearTimeout(catHideTimer);
+    catHideTimer = setTimeout(() => catBubble.classList.remove("show"), 3200);
+  }
+
+  function catSayCategory(cat) {
+    const list = CAT_LINES[cat] || CAT_LINES.idle;
+    catSay(list[Math.floor(Math.random() * list.length)]);
+  }
+
+  function catReact(kind) {
+    catBody.classList.remove("happy", "sad");
+    void catBody.offsetWidth;
+    catBody.classList.add(kind);
+    setTimeout(() => catBody.classList.remove(kind), 700);
+  }
+
+  catBody.addEventListener("click", () => catSayCategory(catBody.dataset.tab));
+
+  const _origRoute = route;
+  route = function () {
+    _origRoute();
+    const tab = location.hash.slice(1) || "words";
+    catBody.dataset.tab = tab;
+    catSayCategory(tab);
+  };
+
+  wCard.addEventListener("click", () => {
+    if (wCard.classList.contains("flipped")) catSay("О, новое слово!");
+  });
+
+  $("wKnow").addEventListener("click", () => {
+    catSay("Отлично! Так держать.");
+    catReact("happy");
+  });
+
+  $("wAgain").addEventListener("click", () => {
+    catSay("Не беда, повторим.");
+    catReact("sad");
+  });
+
+  const _origAnswer = answer;
+  answer = function (k) {
+    _origAnswer(k);
+    setTimeout(() => {
+      if (document.querySelector(".opt.bad")) {
+        catSay("Почти! Попробуем ещё.");
+        catReact("sad");
+      } else {
+        catSay("Верно! Мур-р.");
+        catReact("happy");
+      }
+    }, 50);
+  };
+
+  const _origRenderCustomGoals = renderCustomGoals;
+  renderCustomGoals = function () {
+    const before = addGoalBtn.classList.contains("all-done");
+    _origRenderCustomGoals();
+    const after = addGoalBtn.classList.contains("all-done");
+    if (!before && after) {
+      catSay("Цель выполнена! Мур-р!");
+      catReact("happy");
+    }
+  };
+
+  const _origUpdateStreak = updateStreak;
+  updateStreak = function () {
+    const before = streak.count;
+    _origUpdateStreak();
+    if (streak.count > before) {
+      catSay("Огонёк горит! Не пропускай дни.");
+      catReact("happy");
+    }
+  };
+
+  const _origRenderAchievements = renderAchievements;
+  renderAchievements = function () {
+    const before = Object.keys(achievements).length;
+    _origRenderAchievements();
+    const after = Object.keys(achievements).length;
+    if (after > before) {
+      catSay("Новое достижение!");
+      catReact("happy");
+    }
+  };
+
+  setTimeout(() => catSayCategory(location.hash.slice(1) || "words"), 800);
+
+  let catIdleTimer = null;
+  function resetCatIdle() {
+    if (catIdleTimer) clearTimeout(catIdleTimer);
+    catIdleTimer = setTimeout(() => catSayCategory("idle"), 45000);
+  }
+  ["click", "keydown", "scroll"].forEach((ev) =>
+    document.addEventListener(ev, resetCatIdle, { passive: true })
+  );
+  resetCatIdle();
+
+  catStartAnim();
+
+
+    /* ---------- Игра с котом: «Собери слово» (из «Для повторения») ---------- */
+  const STARS_KEY = "el:stars";
+
+  let stars = 0;
+  try {
+    const s = parseInt(localStorage.getItem(STARS_KEY) || "0", 10);
+    if (Number.isInteger(s) && s >= 0 && s < 1e9) stars = s;
+  } catch (e) {}
+
+  function saveStars() {
+    try { localStorage.setItem(STARS_KEY, String(stars)); } catch (e) {}
+  }
+
+  const memModal = document.createElement("div");
+  memModal.className = "cat-game-modal";
+  memModal.hidden = true;
+  memModal.innerHTML =
+    '<div class="cat-game-backdrop"></div>' +
+    '<div class="cat-game-card" role="dialog" aria-modal="true" aria-labelledby="memTitle">' +
+      '<div class="cat-game-head">' +
+        '<h2 class="cat-game-title" id="memTitle">Собери слово</h2>' +
+        '<button type="button" class="flame-modal-close" aria-label="Закрыть">✕</button>' +
+      '</div>' +
+      '<div class="cat-game-meta">' +
+        '<span id="memNote">Слово из повторения</span>' +
+        '<span class="cat-game-stars" id="memStars">⭐ 0</span>' +
+      '</div>' +
+      '<div class="cat-game-task">' +
+        '<div class="cat-game-ru" id="memRu">—</div>' +
+        '<div class="cat-game-hintline" id="memHintline"></div>' +
+      '</div>' +
+      '<div class="cat-game-hintbox" id="memHintBox"></div>' +
+      '<div class="cat-game-slots" id="memSlots"></div>' +
+      '<div class="cat-game-tiles" id="memTiles"></div>' +
+      '<div class="cat-game-fb" id="memFb"></div>' +
+      '<div class="cat-game-actions">' +
+        '<button type="button" class="cat-bulb-btn" id="memBulb">💡 <span id="memBulbCount">3</span></button>' +
+        '<button type="button" class="btn" id="memReset">Сброс</button>' +
+        '<button type="button" class="btn main" id="memNext">Следующее слово</button>' +
+      '</div>' +
+      '<p class="cat-game-note">* Слова берутся из раздела «Для повторения» и не исчезают из него после сборки.</p>' +
+    '</div>';
+  document.body.appendChild(memModal);
+
+  const memRu = memModal.querySelector("#memRu");
+  const memHintline = memModal.querySelector("#memHintline");
+  const memHintBox = memModal.querySelector("#memHintBox");
+  const memSlots = memModal.querySelector("#memSlots");
+  const memTiles = memModal.querySelector("#memTiles");
+  const memFb = memModal.querySelector("#memFb");
+  const memStarsEl = memModal.querySelector("#memStars");
+  const memBulb = memModal.querySelector("#memBulb");
+  const memBulbCount = memModal.querySelector("#memBulbCount");
+  const memReset = memModal.querySelector("#memReset");
+  const memNext = memModal.querySelector("#memNext");
+
+    let memWord = null;        // { en, ru, topic }
+  let memAnswer = [];        // массив букв ответа
+  let memSlotsState = [];    // [{ ch, fixed }]
+  let memTilesState = [];    // [{ ch, used }]
+  let memHintsLeft = 3;
+  let memHintsUsed = 0;
+  let memSolved = false;
+  let memFailedOnce = false;
+
+  let memPool = [];          // слова, которые ещё не собраны в этом проходе
+  let memRepeatMode = false; // true, когда пошли на второй круг
+
+  function updateStarsUI() {
+    memStarsEl.textContent = "⭐ " + stars;
+  }
+
+    function memPickWord() {
+    if (!memPool.length) return null;
+    const idx = Math.floor(Math.random() * memPool.length);
+    const en = memPool.splice(idx, 1)[0];
+    const w = ALL.find((x) => x.en === en);
+    return w || null;
+  }
+
+  function memShuffleLetters(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    // Если случайно получилось исходное слово — ещё раз
+    if (a.join("") === arr.join("") && a.length > 1) {
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+    }
+    return a;
+  }
+
+  function memRenderSlots() {
+    memSlots.innerHTML = memSlotsState.map((s, i) => {
+      const cls = "mem-slot" + (s.fixed ? " fixed" : "") + (s.ch ? " filled" : "");
+      return '<div class="mem-slot' + (s.fixed ? " fixed" : (s.ch ? " filled" : "")) + '" data-slot="' + i + '">' + esc(s.ch || "") + '</div>';
+    }).join("");
+  }
+
+  function memRenderTiles() {
+    memTiles.innerHTML = memTilesState.map((t, i) =>
+      '<button type="button" class="mem-tile" data-tile="' + i + '"' + (t.used ? " disabled" : "") + '>' + esc(t.ch) + '</button>'
+    ).join("");
+  }
+
+  function memUpdateSlotsClick() {
+    memSlots.querySelectorAll(".mem-slot").forEach((el) => {
+      el.addEventListener("click", () => {
+        if (memSolved) return;
+        const i = Number(el.dataset.slot);
+        const s = memSlotsState[i];
+        if (!s.ch || s.fixed) return;
+        // вернуть букву в плитки
+        const ch = s.ch;
+        s.ch = "";
+        const tile = memTilesState.find((t) => t.used && t.ch === ch);
+        if (tile) tile.used = false;
+        memRenderSlots();
+        memRenderTiles();
+        memUpdateSlotsClick();
+        memUpdateTilesClick();
+        memFb.textContent = "";
+        memFb.className = "cat-game-fb";
+      });
+    });
+  }
+
+  function memUpdateTilesClick() {
+    memTiles.querySelectorAll(".mem-tile").forEach((el) => {
+      el.addEventListener("click", () => {
+        if (memSolved) return;
+        const i = Number(el.dataset.tile);
+        const t = memTilesState[i];
+        if (t.used) return;
+        const slotIdx = memSlotsState.findIndex((s) => !s.ch && !s.fixed);
+        if (slotIdx === -1) return;
+        memSlotsState[slotIdx].ch = t.ch;
+        t.used = true;
+        memRenderSlots();
+        memRenderTiles();
+        memUpdateSlotsClick();
+        memUpdateTilesClick();
+        memFb.textContent = "";
+        memFb.className = "cat-game-fb";
+        memCheckSolved();
+      });
+    });
+  }
+
+  function memCheckSolved() {
+    if (memSlotsState.some((s) => !s.ch)) return;
+    const attempt = memSlotsState.map((s) => s.ch).join("");
+    if (attempt === memAnswer.join("")) {
+      memSolved = true;
+           let reward = 15;
+      if (memHintsUsed === 1) reward = 12;
+      else if (memHintsUsed === 2) reward = 9;
+      else if (memHintsUsed >= 3) reward = 5;
+      if (memFailedOnce) reward -= 10;
+      if (reward < 0) reward = 0;
+
+      if (memRepeatMode) {
+        reward = 0;
+        memFb.className = "cat-game-fb ok";
+        memFb.textContent = "Верно! (повтор — без звёзд)";
+      } else {
+        stars += reward;
+        saveStars();
+        updateStarsUI();
+        memFb.className = "cat-game-fb ok";
+        memFb.textContent = "Верно! +" + reward + " ⭐";
+      }
+      memSlots.querySelectorAll(".mem-slot").forEach((el) => el.classList.add("ok"));
+      catReact("happy");
+      catSay("Собрал слово! +" + reward + " ⭐");
+    } else {
+      memFailedOnce = true;
+      memFb.className = "cat-game-fb bad";
+      memFb.textContent = "Неверно. Попробуй ещё.";
+      catReact("sad");
+      memSlots.querySelectorAll(".mem-slot").forEach((el) => el.classList.add("bad"));
+      setTimeout(() => {
+        // возвращаем буквы
+        memSlotsState.forEach((s) => {
+          if (!s.fixed) s.ch = "";
+        });
+        memTilesState.forEach((t) => { t.used = false; });
+        memRenderSlots();
+        memRenderTiles();
+        memUpdateSlotsClick();
+        memUpdateTilesClick();
+        memFb.textContent = "";
+        memFb.className = "cat-game-fb";
+      }, 800);
+    }
+  }
+
+    function memStartRound() {
+    memFb.textContent = "";
+    memFb.className = "cat-game-fb";
+    memHintBox.classList.remove("show");
+    memHintBox.textContent = "";
+
+    // Если пул пуст — финал или заглушка
+    if (!memPool.length) {
+      if (!review.size) {
+        memWord = null;
+        memRu.textContent = "В «Для повторения» пока нет слов";
+        memHintline.textContent = "Добавь слова на карточках, чтобы сыграть.";
+        memSlots.innerHTML = "";
+        memTiles.innerHTML = "";
+        memBulb.disabled = true;
+        memReset.disabled = true;
+        memNext.disabled = true;
+        return;
+      }
+
+      memWord = null;
+      memRu.textContent = "Ты собрал все слова!";
+      memHintline.textContent = "Хочешь повторить?";
+      memSlots.innerHTML = "";
+      memTiles.innerHTML = "";
+      memBulb.disabled = true;
+      memReset.disabled = true;
+      memNext.disabled = false;
+      memNext.textContent = "Повторить";
+      memFb.className = "cat-game-fb ok";
+      memFb.innerHTML = 'Все слова из «Для повторения» собраны!<br><span style="font-size:0.8em;color:var(--muted);">* За повторную сборку звёзды не начисляются.</span>';
+      catReact("happy");
+      return;
+    }
+
+    memWord = memPickWord();
+    if (!memWord) {
+      memRu.textContent = "В «Для повторения» пока нет слов";
+      memHintline.textContent = "Добавь слова на карточках, чтобы сыграть.";
+      memSlots.innerHTML = "";
+      memTiles.innerHTML = "";
+      memBulb.disabled = true;
+      memReset.disabled = true;
+      memNext.disabled = true;
+      return;
+    }
+
+    memBulb.disabled = false;
+    memReset.disabled = false;
+    memNext.disabled = false;
+    memNext.textContent = "Следующее слово";
+
+    memSolved = false;
+    memFailedOnce = false;
+    memHintsUsed = 0;
+    memHintsLeft = 3;
+
+    memRu.textContent = memWord.ru;
+    memHintline.textContent = "Собери слово по буквам";
+
+    memAnswer = memWord.en.split("");
+    memSlotsState = memAnswer.map((ch) => ({ ch: "", fixed: false }));
+    memTilesState = memShuffleLetters(memAnswer).map((ch) => ({ ch, used: false }));
+
+    memBulbCount.textContent = String(memHintsLeft);
+    memBulb.disabled = false;
+
+    memRenderSlots();
+    memRenderTiles();
+    memUpdateSlotsClick();
+    memUpdateTilesClick();
+    updateStarsUI();
+  }
+
+  function memClose() {
+    memModal.hidden = true;
+    document.body.classList.remove("modal-open");
+  }
+
+  // Подсказки: открывают по одной букве на её правильном месте
+  memBulb.addEventListener("click", () => {
+    if (!memWord || memSolved || memHintsLeft <= 0) return;
+
+    // Ищем закрытые слоты, которые ещё не зафиксированы
+    const closed = [];
+    memSlotsState.forEach((s, i) => {
+      if (!s.fixed) closed.push(i);
+    });
+    if (!closed.length) {
+      memBulb.disabled = true;
+      return;
+    }
+
+    // Берём случайную закрытую позицию (не обязательно с краю)
+    const pos = closed[Math.floor(Math.random() * closed.length)];
+    const ch = memAnswer[pos];
+
+    // Если в этом слоте уже стоит какая-то буква (временная) — возвращаем её в плитки
+    if (memSlotsState[pos].ch) {
+      const old = memSlotsState[pos].ch;
+      const tile = memTilesState.find((t) => t.used && t.ch === old);
+      if (tile) tile.used = false;
+      memSlotsState[pos].ch = "";
+    }
+
+    // Ставим правильную букву и фиксируем
+    memSlotsState[pos].ch = ch;
+    memSlotsState[pos].fixed = true;
+
+    // Забираем эту букву из плиток (если ещё не использована)
+    let tile = memTilesState.find((t) => !t.used && t.ch === ch);
+    if (tile) {
+      tile.used = true;
+    } else {
+      // Если все такие буквы уже в слотах — освобождаем одну (не fixed)
+      for (let i = 0; i < memSlotsState.length; i++) {
+        if (memSlotsState[i].ch === ch && !memSlotsState[i].fixed) {
+          memSlotsState[i].ch = "";
+          tile = memTilesState.find((t) => t.used && t.ch === ch);
+          if (tile) tile.used = false;
+          break;
+        }
+      }
+      tile = memTilesState.find((t) => !t.used && t.ch === ch);
+      if (tile) tile.used = true;
+    }
+
+    memHintsUsed++;
+    memHintsLeft--;
+    memBulbCount.textContent = String(memHintsLeft);
+    if (memHintsLeft <= 0) memBulb.disabled = true;
+
+    memHintBox.textContent = "Подсказка: буква №" + (pos + 1) + " — «" + ch.toUpperCase() + "».";
+    memHintBox.classList.add("show");
+
+    memRenderSlots();
+    memRenderTiles();
+    memUpdateSlotsClick();
+    memUpdateTilesClick();
+
+    catSay("Подсказка!");
+  });
+
+  memReset.addEventListener("click", () => {
+    if (!memWord || memSolved) return;
+    memSlotsState.forEach((s) => { if (!s.fixed) s.ch = ""; });
+    memTilesState.forEach((t) => { t.used = false; });
+    // заново блокируем буквы, открытые подсказкой
+    memSlotsState.forEach((s) => {
+      if (s.fixed) {
+        const tile = memTilesState.find((t) => t.ch === s.ch && !t.used);
+        if (tile) tile.used = true;
+      }
+    });
+    memRenderSlots();
+    memRenderTiles();
+    memUpdateSlotsClick();
+    memUpdateTilesClick();
+    memFb.textContent = "";
+    memFb.className = "cat-game-fb";
+  });
+
+    memNext.addEventListener("click", () => {
+    if (memNext.textContent === "Повторить") {
+      memNext.textContent = "Следующее слово";
+      memPool = [...review];
+      memRepeatMode = true;
+      memStartRound();
+      return;
+    }
+    if (memWord && !memSolved && !memRepeatMode) {
+      stars = Math.max(0, stars - 5);
+      saveStars();
+      updateStarsUI();
+      catSay("В следующий раз получится!");
+    }
+    memStartRound();
+  });
+
+  // Клик по коту открывает игру
+  catBody.addEventListener("click", (e) => {
+    e.stopPropagation();
+    memOpen();
+  });
+
+  memModal.querySelector(".flame-modal-close").addEventListener("click", memClose);
+  memModal.querySelector(".cat-game-backdrop").addEventListener("click", memClose);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !memModal.hidden) memClose();
+  });
+
+  // Показ звёзд в шапке сайта (рядом с огоньком/целью)
+  const starsChip = document.createElement("span");
+  starsChip.className = "flame-count";
+  starsChip.id = "globalStars";
+  starsChip.style.cursor = "default";
+  starsChip.textContent = "⭐ " + stars;
+  if (flameParent) {
+    const navEl = flameParent.querySelector("nav");
+    if (navEl) flameParent.insertBefore(starsChip, navEl);
+    else flameParent.appendChild(starsChip);
+  }
