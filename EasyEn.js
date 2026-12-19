@@ -1457,15 +1457,22 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
   updateFlame();
   route();
 
-  /* ---------- Кот-помощник (покадровая анимация) ---------- */
+    /* ---------- Кот-помощник (покадровая анимация) ---------- */
   const CAT_FRAMES = [
-  "cat/cat1.png",
-  "cat/cat2.png",
-  "cat/cat3.png",
-  "cat/cat4.png",
-  "cat/cat5.png"
-];
-  const CAT_FPS = 180; // мс между кадрами, ~7.5 fps
+    "cat/cat1.png",
+    "cat/cat2.png",
+    "cat/cat3.png",
+    "cat/cat4.png",
+    "cat/cat5.png"
+  ];
+  const CAT_FPS = 260;
+  const CAT_FPS_MOBILE = 450;
+
+  // Прелоад всех кадров, чтобы не было фризов при смене src
+  CAT_FRAMES.forEach((src) => {
+    const im = new Image();
+    im.src = src;
+  });
 
   const catPet = document.createElement("div");
   catPet.className = "cat-pet";
@@ -1491,7 +1498,8 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
   function catStartAnim() {
     if (catFrameTimer) clearInterval(catFrameTimer);
     if (reduceMotion()) return;
-    catFrameTimer = setInterval(catPlayFrame, CAT_FPS);
+    const isMobile = window.matchMedia("(max-width: 768px)").matches;
+    catFrameTimer = setInterval(catPlayFrame, isMobile ? CAT_FPS_MOBILE : CAT_FPS);
   }
 
   function catStopAnim() {
@@ -1503,115 +1511,6 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
     if (document.hidden) catStopAnim();
     else catStartAnim();
   });
-
-  const CAT_LINES = {
-    words: ["Учим слова? Мур!", "Переворачивай карточки.", "Новые слова — это круто."],
-    grammar: ["Грамматика — сила!", "Читай правила внимательно.", "Практика после теории."],
-    practice: ["Проверим знания?", "Удачи в задании!", "Спокойно, ты справишься."],
-    goals: ["Смотри, сколько целей!", "Огонёк ждёт.", "Достижения рядом."],
-    idle: ["Мяу?", "Я тут, если что.", "Продолжим?", "Не забывай про учёбу."]
-  };
-
-  function catSay(text) {
-    catBubble.textContent = text;
-    catBubble.classList.add("show");
-    if (catHideTimer) clearTimeout(catHideTimer);
-    catHideTimer = setTimeout(() => catBubble.classList.remove("show"), 3200);
-  }
-
-  function catSayCategory(cat) {
-    const list = CAT_LINES[cat] || CAT_LINES.idle;
-    catSay(list[Math.floor(Math.random() * list.length)]);
-  }
-
-  function catReact(kind) {
-    catBody.classList.remove("happy", "sad");
-    void catBody.offsetWidth;
-    catBody.classList.add(kind);
-    setTimeout(() => catBody.classList.remove(kind), 700);
-  }
-
-  catBody.addEventListener("click", () => catSayCategory(catBody.dataset.tab));
-
-  const _origRoute = route;
-  route = function () {
-    _origRoute();
-    const tab = location.hash.slice(1) || "words";
-    catBody.dataset.tab = tab;
-    catSayCategory(tab);
-  };
-
-  wCard.addEventListener("click", () => {
-    if (wCard.classList.contains("flipped")) catSay("О, новое слово!");
-  });
-
-  $("wKnow").addEventListener("click", () => {
-    catSay("Отлично! Так держать.");
-    catReact("happy");
-  });
-
-  $("wAgain").addEventListener("click", () => {
-    catSay("Не беда, повторим.");
-    catReact("sad");
-  });
-
-  const _origAnswer = answer;
-  answer = function (k) {
-    _origAnswer(k);
-    setTimeout(() => {
-      if (document.querySelector(".opt.bad")) {
-        catSay("Почти! Попробуем ещё.");
-        catReact("sad");
-      } else {
-        catSay("Верно! Мур-р.");
-        catReact("happy");
-      }
-    }, 50);
-  };
-
-  const _origRenderCustomGoals = renderCustomGoals;
-  renderCustomGoals = function () {
-    const before = addGoalBtn.classList.contains("all-done");
-    _origRenderCustomGoals();
-    const after = addGoalBtn.classList.contains("all-done");
-    if (!before && after) {
-      catSay("Цель выполнена! Мур-р!");
-      catReact("happy");
-    }
-  };
-
-  const _origUpdateStreak = updateStreak;
-  updateStreak = function () {
-    const before = streak.count;
-    _origUpdateStreak();
-    if (streak.count > before) {
-      catSay("Огонёк горит! Не пропускай дни.");
-      catReact("happy");
-    }
-  };
-
-  const _origRenderAchievements = renderAchievements;
-  renderAchievements = function () {
-    const before = Object.keys(achievements).length;
-    _origRenderAchievements();
-    const after = Object.keys(achievements).length;
-    if (after > before) {
-      catSay("Новое достижение!");
-      catReact("happy");
-    }
-  };
-
-  setTimeout(() => catSayCategory(location.hash.slice(1) || "words"), 800);
-
-  let catIdleTimer = null;
-  function resetCatIdle() {
-    if (catIdleTimer) clearTimeout(catIdleTimer);
-    catIdleTimer = setTimeout(() => catSayCategory("idle"), 45000);
-  }
-  ["click", "keydown", "scroll"].forEach((ev) =>
-    document.addEventListener(ev, resetCatIdle, { passive: true })
-  );
-  resetCatIdle();
 
   catStartAnim();
 
@@ -1823,7 +1722,6 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
     memHintBox.classList.remove("show");
     memHintBox.textContent = "";
 
-    // Если пул пуст — финал или заглушка
     if (!memPool.length) {
       if (!review.size) {
         memWord = null;
@@ -1979,7 +1877,7 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
     memFb.className = "cat-game-fb";
   });
 
-    memNext.addEventListener("click", () => {
+      memNext.addEventListener("click", () => {
     if (memNext.textContent === "Повторить") {
       memNext.textContent = "Следующее слово";
       memPool = [...review];
