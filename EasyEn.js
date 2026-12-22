@@ -2319,7 +2319,7 @@ function openAuthModal(mode = 'login') {
 
 document.getElementById('authBtn')?.addEventListener('click', () => {
   if (currentUser) {
-    if (confirm('Выйти из аккаунта?')) signOut();
+    openStatsModal();
   } else {
     openAuthModal('login');
   }
@@ -2473,3 +2473,57 @@ async function loadProgressFromSupabase() {
 
 progressReady = true;
 initAuth();
+
+
+function openStatsModal() {
+  if (!currentUser) return;
+
+  // Удаляем старое окно, если есть
+  const old = document.getElementById('statsOverlay');
+  if (old) old.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'statsOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+
+  const name = currentUser.user_metadata?.name || currentUser.email || 'Пользователь';
+  const email = currentUser.email || '';
+
+  // Безопасно читаем переменные (на случай, если чего-то нет)
+  const sLearned = (typeof learned !== 'undefined' && learned.size) || 0;
+  const sViewed = (typeof viewedWords !== 'undefined' && viewedWords.size) || 0;
+  const sReview = (typeof review !== 'undefined' && review.size) || 0;
+  const sGrammar = (typeof passedGrammar !== 'undefined' && passedGrammar.size) || 0;
+  const sQuizzes = (typeof quizzesDone !== 'undefined' && quizzesDone) || 0;
+  const sStars = (typeof stars !== 'undefined' && stars) || 0;
+  const sStreak = (typeof streak !== 'undefined' && streak.count) || 0;
+  const sAch = (typeof achievements !== 'undefined') ? Object.values(achievements).filter(v => v > 0).length : 0;
+
+  overlay.innerHTML = `
+    <div style="background:#1b2233;color:#fff;border-radius:20px;padding:24px;width:100%;max-width:420px;box-shadow:0 20px 60px #0008;max-height:90vh;overflow-y:auto;">
+      <h2 style="margin:0 0 4px;font-size:20px;">👤 ${name}</h2>
+      <p style="margin:0 0 16px;font-size:13px;color:#9aa7b8;">${email}</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+        <div style="background:#0f172a;border-radius:12px;padding:12px;"><div style="font-size:22px;font-weight:700;">${sLearned}</div><div style="font-size:12px;color:#9aa7b8;">выучено слов</div></div>
+        <div style="background:#0f172a;border-radius:12px;padding:12px;"><div style="font-size:22px;font-weight:700;">${sViewed}</div><div style="font-size:12px;color:#9aa7b8;">просмотрено слов</div></div>
+        <div style="background:#0f172a;border-radius:12px;padding:12px;"><div style="font-size:22px;font-weight:700;">${sReview}</div><div style="font-size:12px;color:#9aa7b8;">в повторении</div></div>
+        <div style="background:#0f172a;border-radius:12px;padding:12px;"><div style="font-size:22px;font-weight:700;">${sGrammar}</div><div style="font-size:12px;color:#9aa7b8;">тем грамматики</div></div>
+        <div style="background:#0f172a;border-radius:12px;padding:12px;"><div style="font-size:22px;font-weight:700;">${sQuizzes}</div><div style="font-size:12px;color:#9aa7b8;">раундов заданий</div></div>
+        <div style="background:#0f172a;border-radius:12px;padding:12px;"><div style="font-size:22px;font-weight:700;">⭐ ${sStars}</div><div style="font-size:12px;color:#9aa7b8;">звёзд</div></div>
+        <div style="background:#0f172a;border-radius:12px;padding:12px;"><div style="font-size:22px;font-weight:700;">🔥 ${sStreak}</div><div style="font-size:12px;color:#9aa7b8;">дней подряд</div></div>
+        <div style="background:#0f172a;border-radius:12px;padding:12px;"><div style="font-size:22px;font-weight:700;">🏅 ${sAch}</div><div style="font-size:12px;color:#9aa7b8;">достижений</div></div>
+      </div>
+      <button id="statsSignOut" style="width:100%;padding:10px;border-radius:12px;border:1px solid #ffffff22;background:transparent;color:#ff9b9b;font-size:14px;cursor:pointer;margin-bottom:6px;">Выйти из аккаунта</button>
+      <button id="statsClose" style="width:100%;padding:10px;border-radius:12px;border:0;background:transparent;color:#aaa;font-size:14px;cursor:pointer;">Закрыть</button>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  overlay.querySelector('#statsClose').onclick = () => overlay.remove();
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  overlay.querySelector('#statsSignOut').onclick = async () => {
+    await signOut();
+    overlay.remove();
+  };
+}
