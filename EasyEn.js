@@ -390,23 +390,54 @@ try {
 
   window.addEventListener("hashchange", route);
 
-  /* ---------- 12. Раздел «Слова» ---------- */
-  let wTopic = "Все", wOrder = [], wPos = 0, wBusy = false;
+  /* ---------- 12. Раздел «Слова» (пачки по 20, счётчик по всей теме) ---------- */
+  const WORD_BATCH = 20;
+
+  let wTopic = "Все";
+  let wPool = [];         // все индексы темы
+  let wOrder = [];        // текущая загруженная пачка (до 20)
+  let wLoadedBefore = 0;  // сколько слов было загружено до текущей пачки
+  let wPos = 0;           // позиция внутри текущей пачки
+  let wBusy = false;
+  let wLoadedAll = false;
+
   const wordsOf = (t) => ALL.map((_, i) => i).filter((i) =>
-  t === "Все" ||
-  (t === REVIEW ? review.has(ALL[i].en) :
-   t === VIEWED ? viewedWords.has(ALL[i].en) :
-   ALL[i].topic === t)
-);
+    t === "Все" ||
+    (t === REVIEW ? review.has(ALL[i].en) :
+     t === VIEWED ? viewedWords.has(ALL[i].en) :
+     ALL[i].topic === t)
+  );
 
   const scene = $("wScene"), wCard = $("wCard");
 
+  function wGlobalNum() {
+    return wLoadedBefore + wPos + 1;
+  }
+
+  function wLoadBatch() {
+    if (wLoadedAll) return false;
+    const start = wLoadedBefore + wOrder.length;
+    const batch = wPool.slice(start, start + WORD_BATCH);
+    if (!batch.length) { wLoadedAll = true; return false; }
+    wOrder = wOrder.concat(batch);
+    if (wLoadedBefore + wOrder.length >= wPool.length) wLoadedAll = true;
+    return true;
+  }
+
+  // Кеш количества выученных в теме, чтобы не гонять 10к на каждый рендер
+  let wKnownCount = 0;
+  function recalcKnownCount() {
+    wKnownCount = 0;
+    for (let i = 0; i < wPool.length; i++) {
+      if (known.has(ALL[wPool[i]].en)) wKnownCount++;
+    }
+  }
+
   function wRender() {
+    if (!wOrder.length) return;
     const w = ALL[wOrder[wPos]];
 
-    
-    // Возвращаем карточку лицевой стороной мгновенно, без анимации,
-    // иначе во время переворота мелькает перевод новой карточки.
+    // Возвращаем карточку лицевой стороной мгновенно, без анимации
     wCard.style.transition = "none";
     wCard.classList.remove("flipped");
     void wCard.offsetWidth;
@@ -418,14 +449,40 @@ try {
     $("wReview").textContent = review.has(w.en) ? "Убрать из повторения" : "В повторение";
     $("wInfo").textContent = "";
 
-    const k = wOrder.filter((i) => known.has(ALL[i].en)).length;
-    $("wPos").textContent = "Слово " + (wPos + 1) + " из " + wOrder.length;
-    $("wKnown").textContent = "Знаю: " + k + " из " + wOrder.length;
-    $("wBar").style.width = (k / wOrder.length * 100) + "%";
+    const total = wPool.length;
+    const k = wKnownCount;
+
+    $("wPos").textContent = "Слово " + wGlobalNum() + " из " + total;
+    $("wKnown").textContent = "Знаю: " + k + " из " + total;
+    $("wBar").style.width = (total ? (k / total * 100) : 0) + "%";
   }
 
   function wGo(step) {
-    wPos = (wPos + step + wOrder.length) % wOrder.length;
+    if (!wOrder.length) return;
+
+    // Вперёд: дошли до конца пачки — грузим следующую
+    if (step > 0 && wPos === wOrder.length - 1) {
+      if (!wLoadedAll) {
+        wLoadedBefore += wOrder.length;
+        wOrder = [];
+        wLoadBatch();
+        wPos = 0;
+      } else {
+        wPos = 0; // всё загружено — по кругу
+      }
+    } else if (step < 0 && wPos === 0) {
+      // Назад с начала пачки: грузим предыдущую пачку
+      if (wLoadedBefore > 0) {
+        wLoadedBefore = Math.max(0, wLoadedBefore - WORD_BATCH);
+        wOrder = wPool.slice(wLoadedBefore, wLoadedBefore + WORD_BATCH);
+        wPos = wOrder.length - 1;
+      } else {
+        wPos = wOrder.length - 1;
+      }
+    } else {
+      wPos += step;
+      // Если пачка ещё не добита и в ней меньше 20 — можно не трогать
+    }
 
     if (!reduceMotion()) {
       scene.classList.remove("slide");
@@ -438,17 +495,24 @@ try {
   }
 
   function wTopicSet(t) {
-    const list = wordsOf(t);
+    const pool = wordsOf(t);
 
-    if (!list.length) {
+    if (!pool.length) {
       $("wInfo").textContent = "В теме «" + t + "» пока нет слов. Нажимай «В повторение» на карточках.";
       $("wSelect").value = wTopic;
       return;
     }
 
     wTopic = t;
-    wOrder = list;
+    wPool = pool;
+    wOrder = [];
+    wLoadedBefore = 0;
     wPos = 0;
+    wLoadedAll = false;
+
+    wLoadBatch(); // первая пачка — 20
+    recalcKnownCount();
+
     $("wSelect").value = t;
     refreshViewed();
     wRender();
@@ -461,20 +525,19 @@ try {
     $("wSelect").appendChild(o);
   });
 
-  // Обновляет число слов у пункта «Для повторения».
   function refreshReview() {
     const o = [...$("wSelect").options].find((x) => x.value === REVIEW);
     if (o) o.textContent = REVIEW + " (" + review.size + ")";
   }
 
   function refreshViewed() {
-  const o = [...$("wSelect").options].find((x) => x.value === VIEWED);
-  if (o) o.textContent = VIEWED + " (" + wordsOf(VIEWED).length + ")";
-}
+    const o = [...$("wSelect").options].find((x) => x.value === VIEWED);
+    if (o) o.textContent = VIEWED + " (" + wordsOf(VIEWED).length + ")";
+  }
 
   $("wSelect").addEventListener("change", () => wTopicSet($("wSelect").value));
 
-    wCard.addEventListener("click", () => {
+  wCard.addEventListener("click", () => {
     wCard.classList.toggle("flipped");
 
     if (wCard.classList.contains("flipped")) {
@@ -495,28 +558,40 @@ try {
   $("wPrev").addEventListener("click", () => wGo(-1));
   $("wNext").addEventListener("click", () => { if (!wBusy) wGo(1); });
   $("wSpeak").addEventListener("click", () => speak(ALL[wOrder[wPos]].en));
+
   $("wAgain").addEventListener("click", () => {
-  const en = ALL[wOrder[wPos]].en;
+    const en = ALL[wOrder[wPos]].en;
 
-  known.delete(en);
-  learned.delete(en);
+    known.delete(en);
+    learned.delete(en);
 
-  if (!review.has(en)) {
-    review.add(en);
-    refreshReview();
-  }
+    if (!review.has(en)) {
+      review.add(en);
+      refreshReview();
+    }
 
-  save();
-  wGo(1);
-});
+    save();
+    wGo(1);
+  });
 
-  $("wShuffle").addEventListener("click", () => {
-    wOrder = shuffle(wOrder);
+   $("wShuffle").addEventListener("click", () => {
+    if (!wPool.length) return;
+
+    // Берём случайные 20 слов из всей темы, если слов в теме больше 20
+    if (wPool.length > WORD_BATCH) {
+      wOrder = shuffle(wPool).slice(0, WORD_BATCH);
+      wLoadedBefore = 0; // при случайном выборе глобальный номер будет 1..20
+      wLoadedAll = false;
+    } else {
+      wOrder = shuffle(wOrder);
+      wLoadedBefore = 0;
+      wPos = 0;
+    }
+
     wPos = 0;
     wRender();
   });
 
-  // Кнопка «В повторение»: добавляет слово в тему «Для повторения» или убирает его оттуда.
   $("wReview").addEventListener("click", () => {
     const en = ALL[wOrder[wPos]].en;
     learned.delete(en);
@@ -528,11 +603,20 @@ try {
 
       if (wTopic === REVIEW) {
         wOrder.splice(wPos, 1);
+        wPool = wPool.filter((i) => ALL[i].en !== en);
+        recalcKnownCount();
 
         if (!wOrder.length) {
-          wTopicSet("Все");
-          $("wInfo").textContent = "В «Для повторения» больше нет слов.";
-          return;
+          if (!wLoadedAll) {
+            wLoadedBefore = Math.max(0, wLoadedBefore - WORD_BATCH);
+            wOrder = [];
+            wLoadBatch();
+          }
+          if (!wOrder.length) {
+            wTopicSet("Все");
+            $("wInfo").textContent = "В «Для повторения» больше нет слов.";
+            return;
+          }
         }
 
         wPos = wPos % wOrder.length;
@@ -551,47 +635,61 @@ try {
       review.has(ALL[wOrder[wPos]].en) ? "Убрать из повторения" : "В повторение";
   });
 
- $("wKnow").addEventListener("click", () => {
-  if (wBusy) return;
-  wBusy = true;
+  $("wKnow").addEventListener("click", () => {
+    if (wBusy) return;
+    wBusy = true;
 
-  const en = ALL[wOrder[wPos]].en;
+    const en = ALL[wOrder[wPos]].en;
 
     if (wTopic === REVIEW && review.has(en)) {
-    learned.add(en);
-    resetDailyIfNeeded();
-    if (!daily.learned.includes(en)) {
-      daily.learned.push(en);
-      saveDaily();
-    }
-    review.delete(en);
-    refreshReview();
-  }
-
-  known.add(en);
-  save();
-
-  if (!reduceMotion()) scene.classList.add("celebrate");
-
-  setTimeout(() => {
-    scene.classList.remove("celebrate");
-
-    if (wTopic === REVIEW) {
-      wOrder = wordsOf(REVIEW);
-      if (!wOrder.length) {
-        wTopicSet("Все");
-        wBusy = false;
-        return;
+      learned.add(en);
+      resetDailyIfNeeded();
+      if (!daily.learned.includes(en)) {
+        daily.learned.push(en);
+        saveDaily();
       }
-      wPos = wPos % wOrder.length;
-      wRender();
-    } else {
-      wGo(1);
+      review.delete(en);
+      refreshReview();
     }
 
-    wBusy = false;
-  }, reduceMotion() ? 0 : 450);
-});
+    if (!known.has(en)) {
+      known.add(en);
+      wKnownCount++;
+    }
+    save();
+
+    if (!reduceMotion()) scene.classList.add("celebrate");
+
+    setTimeout(() => {
+      scene.classList.remove("celebrate");
+
+      if (wTopic === REVIEW) {
+        wOrder = wOrder.filter((i) => ALL[i].en !== en);
+        wPool = wPool.filter((i) => ALL[i].en !== en);
+        recalcKnownCount();
+
+        if (!wOrder.length) {
+          if (!wLoadedAll) {
+            wLoadedBefore = Math.max(0, wLoadedBefore - WORD_BATCH);
+            wOrder = [];
+            wLoadBatch();
+          }
+          if (!wOrder.length) {
+            wTopicSet("Все");
+            wBusy = false;
+            return;
+          }
+        }
+
+        wPos = wPos % wOrder.length;
+        wRender();
+      } else {
+        wGo(1);
+      }
+
+      wBusy = false;
+    }, reduceMotion() ? 0 : 450);
+  });
 
   document.addEventListener("keydown", (e) => {
     if ($("words").hidden || e.target.tagName === "SELECT") return;
@@ -745,7 +843,7 @@ try {
   $("mGrammar").addEventListener("click", () => setMode("grammar"));
   $("mWords").addEventListener("click", () => setMode("words"));
 
-  function buildGrammar(topic) {
+    function buildGrammar(topic) {
     let pool;
 
     if (topic === "all") {
@@ -758,8 +856,12 @@ try {
       pool = GQ.filter((q) => q[0] === Number(topic));
     }
 
-    // Для одной конкретной темы — 3 вопроса.
-    // Для общей подборки или группы — 10 вопросов.
+    // Если для конкретной темы вопросов нет — берём все вопросы,
+    // чтобы раунд запускался и не падал с ошибкой.
+    if (!pool || !pool.length) {
+      pool = GQ;
+    }
+
     const limit = topic === "all" || /^g\d+$/.test(topic) ? 10 : 3;
 
     return shuffle(pool).slice(0, limit).map((q) => ({
@@ -1457,66 +1559,47 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
   updateFlame();
   route();
 
-    /* ---------- Кот-помощник (покадровая анимация) ---------- */
-  const CAT_FRAMES = [
-    "cat/cat1.png",
-    "cat/cat2.png",
-    "cat/cat3.png",
-    "cat/cat4.png",
-    "cat/cat5.png"
-  ];
-  const CAT_FPS = 260;
-  const CAT_FPS_MOBILE = 450;
+/* ---------- Геймпад-помощник ---------- */
+const padPet = document.createElement("div");
+padPet.className = "pad-pet";
+padPet.innerHTML =
+  '<div class="pad-bubble" id="padBubble" aria-live="polite"></div>' +
+  '<button type="button" class="pad-body" id="padBody" aria-label="Открыть игру «Собери слово»">' +
+    '<img class="pad-img" src="game/gamepad.png" alt="" aria-hidden="true">' +
+  '</button>';
+document.body.appendChild(padPet);
 
-  // Прелоад всех кадров, чтобы не было фризов при смене src
-  CAT_FRAMES.forEach((src) => {
-    const im = new Image();
-    im.src = src;
-  });
+const padBubble = padPet.querySelector("#padBubble");
+const padBody = padPet.querySelector("#padBody");
 
-  const catPet = document.createElement("div");
-  catPet.className = "cat-pet";
-  catPet.innerHTML =
-    '<div class="cat-bubble" id="catBubble" aria-live="polite"></div>' +
-    '<button type="button" class="cat-body" id="catBody" data-tab="words" aria-label="Кот-помощник">' +
-      '<img class="cat-gif" src="' + CAT_FRAMES[0] + '" alt="" aria-hidden="true">' +
-    '</button>';
-  document.body.appendChild(catPet);
+let padHideTimer = null;
 
-  const catBubble = catPet.querySelector("#catBubble");
-  const catBody = catPet.querySelector("#catBody");
-  const catImg = catBody.querySelector(".cat-gif");
-  let catHideTimer = null;
-  let catFrameIdx = 0;
-  let catFrameTimer = null;
+function padSay(text) {
+  if (!padBubble) return;
+  padBubble.textContent = text;
+  padBubble.classList.add("show");
+  if (padHideTimer) clearTimeout(padHideTimer);
+  padHideTimer = setTimeout(() => padBubble.classList.remove("show"), 2600);
+}
 
-  function catPlayFrame() {
-    catFrameIdx = (catFrameIdx + 1) % CAT_FRAMES.length;
-    catImg.src = CAT_FRAMES[catFrameIdx];
-  }
+// Обёртки для совместимости с игрой
+function catSay(text) { padSay(text); }
+function catReact() {}
 
-  function catStartAnim() {
-    if (catFrameTimer) clearInterval(catFrameTimer);
-    if (reduceMotion()) return;
-    const isMobile = window.matchMedia("(max-width: 768px)").matches;
-    catFrameTimer = setInterval(catPlayFrame, isMobile ? CAT_FPS_MOBILE : CAT_FPS);
-  }
-
-  function catStopAnim() {
-    if (catFrameTimer) clearInterval(catFrameTimer);
-    catFrameTimer = null;
-  }
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) catStopAnim();
-    else catStartAnim();
-  });
-
-  catStartAnim();
-
-
-    /* ---------- Игра с котом: «Собери слово» (из «Для повторения») ---------- */
+   /* ---------- Игра «Собери слово» (из «Для повторения») ---------- */
   const STARS_KEY = "el:stars";
+
+  const REWARDED_WORDS_KEY = "el:rewardedWordGame";
+  let rewardedWordGame = new Set();
+  try {
+    const rw = JSON.parse(localStorage.getItem(REWARDED_WORDS_KEY) || "[]");
+    if (Array.isArray(rw)) rewardedWordGame = new Set(rw.filter((x) => typeof x === "string").slice(0, 10000));
+  } catch (e) {}
+
+  function saveRewardedWordGame() {
+    try { localStorage.setItem(REWARDED_WORDS_KEY, JSON.stringify([...rewardedWordGame])); } catch (e) {}
+  }
+
 
   let stars = 0;
   try {
@@ -1526,6 +1609,11 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
 
   function saveStars() {
     try { localStorage.setItem(STARS_KEY, String(stars)); } catch (e) {}
+  }
+
+  function updateGlobalStars() {
+    const el = document.getElementById("globalStars");
+    if (el) el.textContent = "⭐ " + stars;
   }
 
   const memModal = document.createElement("div");
@@ -1571,23 +1659,24 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
   const memReset = memModal.querySelector("#memReset");
   const memNext = memModal.querySelector("#memNext");
 
-    let memWord = null;        // { en, ru, topic }
-  let memAnswer = [];        // массив букв ответа
-  let memSlotsState = [];    // [{ ch, fixed }]
-  let memTilesState = [];    // [{ ch, used }]
+  let memWord = null;
+  let memAnswer = [];
+  let memSlotsState = [];    // { ch, fixed, tileIdx }
+  let memTilesState = [];    // { ch, used }
   let memHintsLeft = 3;
   let memHintsUsed = 0;
   let memSolved = false;
   let memFailedOnce = false;
 
-  let memPool = [];          // слова, которые ещё не собраны в этом проходе
-  let memRepeatMode = false; // true, когда пошли на второй круг
+  let memPool = [];
+  let memRepeatMode = false;
 
   function updateStarsUI() {
-    memStarsEl.textContent = "⭐ " + stars;
+    if (memStarsEl) memStarsEl.textContent = "⭐ " + stars;
+    updateGlobalStars();
   }
 
-    function memPickWord() {
+  function memPickWord() {
     if (!memPool.length) return null;
     const idx = Math.floor(Math.random() * memPool.length);
     const en = memPool.splice(idx, 1)[0];
@@ -1601,7 +1690,6 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
       const j = Math.floor(Math.random() * (i + 1));
       [a[i], a[j]] = [a[j], a[i]];
     }
-    // Если случайно получилось исходное слово — ещё раз
     if (a.join("") === arr.join("") && a.length > 1) {
       for (let i = a.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -1613,8 +1701,8 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
 
   function memRenderSlots() {
     memSlots.innerHTML = memSlotsState.map((s, i) => {
-      const cls = "mem-slot" + (s.fixed ? " fixed" : "") + (s.ch ? " filled" : "");
-      return '<div class="mem-slot' + (s.fixed ? " fixed" : (s.ch ? " filled" : "")) + '" data-slot="' + i + '">' + esc(s.ch || "") + '</div>';
+      const cls = "mem-slot" + (s.fixed ? " fixed" : (s.ch ? " filled" : ""));
+      return '<div class="' + cls + '" data-slot="' + i + '">' + esc(s.ch || "") + '</div>';
     }).join("");
   }
 
@@ -1631,11 +1719,13 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
         const i = Number(el.dataset.slot);
         const s = memSlotsState[i];
         if (!s.ch || s.fixed) return;
-        // вернуть букву в плитки
-        const ch = s.ch;
+
         s.ch = "";
-        const tile = memTilesState.find((t) => t.used && t.ch === ch);
-        if (tile) tile.used = false;
+        if (s.tileIdx >= 0 && memTilesState[s.tileIdx]) {
+          memTilesState[s.tileIdx].used = false;
+          s.tileIdx = -1;
+        }
+
         memRenderSlots();
         memRenderTiles();
         memUpdateSlotsClick();
@@ -1653,10 +1743,14 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
         const i = Number(el.dataset.tile);
         const t = memTilesState[i];
         if (t.used) return;
+
         const slotIdx = memSlotsState.findIndex((s) => !s.ch && !s.fixed);
         if (slotIdx === -1) return;
+
         memSlotsState[slotIdx].ch = t.ch;
+        memSlotsState[slotIdx].tileIdx = i;
         t.used = true;
+
         memRenderSlots();
         memRenderTiles();
         memUpdateSlotsClick();
@@ -1670,27 +1764,33 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
 
   function memCheckSolved() {
     if (memSlotsState.some((s) => !s.ch)) return;
+
     const attempt = memSlotsState.map((s) => s.ch).join("");
     if (attempt === memAnswer.join("")) {
-      memSolved = true;
-           let reward = 15;
-      if (memHintsUsed === 1) reward = 12;
-      else if (memHintsUsed === 2) reward = 9;
-      else if (memHintsUsed >= 3) reward = 5;
-      if (memFailedOnce) reward -= 10;
-      if (reward < 0) reward = 0;
+            memSolved = true;
 
-      if (memRepeatMode) {
-        reward = 0;
+      if (memRepeatMode || rewardedWordGame.has(memWord.en)) {
         memFb.className = "cat-game-fb ok";
-        memFb.textContent = "Верно! (повтор — без звёзд)";
+        memFb.textContent = "Верно! (без звёзд — уже учитывалось)";
       } else {
+        let reward = 10;
+        if (memHintsUsed === 1) reward = 7;
+        else if (memHintsUsed === 2) reward = 5;
+        else if (memHintsUsed >= 3) reward = 3;
+        if (memFailedOnce) reward = Math.max(0, reward - 5);
+
         stars += reward;
         saveStars();
         updateStarsUI();
+
+        rewardedWordGame.add(memWord.en);
+        saveRewardedWordGame();
+
         memFb.className = "cat-game-fb ok";
         memFb.textContent = "Верно! +" + reward + " ⭐";
+        catSay("Собрал слово! +" + reward + " ⭐");
       }
+
       memSlots.querySelectorAll(".mem-slot").forEach((el) => el.classList.add("ok"));
       catReact("happy");
       catSay("Собрал слово! +" + reward + " ⭐");
@@ -1700,12 +1800,17 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
       memFb.textContent = "Неверно. Попробуй ещё.";
       catReact("sad");
       memSlots.querySelectorAll(".mem-slot").forEach((el) => el.classList.add("bad"));
+
       setTimeout(() => {
-        // возвращаем буквы
         memSlotsState.forEach((s) => {
-          if (!s.fixed) s.ch = "";
+          if (!s.fixed) {
+            s.ch = "";
+            if (s.tileIdx >= 0 && memTilesState[s.tileIdx]) {
+              memTilesState[s.tileIdx].used = false;
+            }
+            s.tileIdx = -1;
+          }
         });
-        memTilesState.forEach((t) => { t.used = false; });
         memRenderSlots();
         memRenderTiles();
         memUpdateSlotsClick();
@@ -1716,7 +1821,7 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
     }
   }
 
-    function memStartRound() {
+  function memStartRound() {
     memFb.textContent = "";
     memFb.className = "cat-game-fb";
     memHintBox.classList.remove("show");
@@ -1775,8 +1880,8 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
     memRu.textContent = memWord.ru;
     memHintline.textContent = "Собери слово по буквам";
 
-    memAnswer = memWord.en.split("");
-    memSlotsState = memAnswer.map((ch) => ({ ch: "", fixed: false }));
+    memAnswer = memWord.en.replace(/^to\s+/i, "").replace(/\s+/g, "").split("");
+    memSlotsState = memAnswer.map(() => ({ ch: "", fixed: false, tileIdx: -1 }));
     memTilesState = memShuffleLetters(memAnswer).map((ch) => ({ ch, used: false }));
 
     memBulbCount.textContent = String(memHintsLeft);
@@ -1789,16 +1894,23 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
     updateStarsUI();
   }
 
+  function memOpen() {
+    memModal.hidden = false;
+    document.body.classList.add("modal-open");
+    memPool = [...review];
+    memRepeatMode = false;
+    memStartRound();
+  }
+
   function memClose() {
     memModal.hidden = true;
     document.body.classList.remove("modal-open");
   }
 
-  // Подсказки: открывают по одной букве на её правильном месте
+  // Подсказки
   memBulb.addEventListener("click", () => {
     if (!memWord || memSolved || memHintsLeft <= 0) return;
 
-    // Ищем закрытые слоты, которые ещё не зафиксированы
     const closed = [];
     memSlotsState.forEach((s, i) => {
       if (!s.fixed) closed.push(i);
@@ -1808,38 +1920,42 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
       return;
     }
 
-    // Берём случайную закрытую позицию (не обязательно с краю)
     const pos = closed[Math.floor(Math.random() * closed.length)];
     const ch = memAnswer[pos];
 
-    // Если в этом слоте уже стоит какая-то буква (временная) — возвращаем её в плитки
+    // Если в слоте уже стоит буква — освобождаем её плитку
     if (memSlotsState[pos].ch) {
-      const old = memSlotsState[pos].ch;
-      const tile = memTilesState.find((t) => t.used && t.ch === old);
-      if (tile) tile.used = false;
-      memSlotsState[pos].ch = "";
+      const s = memSlotsState[pos];
+      if (s.tileIdx >= 0 && memTilesState[s.tileIdx]) {
+        memTilesState[s.tileIdx].used = false;
+      }
+      s.ch = "";
+      s.tileIdx = -1;
     }
 
-    // Ставим правильную букву и фиксируем
-    memSlotsState[pos].ch = ch;
-    memSlotsState[pos].fixed = true;
-
-    // Забираем эту букву из плиток (если ещё не использована)
-    let tile = memTilesState.find((t) => !t.used && t.ch === ch);
-    if (tile) {
-      tile.used = true;
-    } else {
-      // Если все такие буквы уже в слотах — освобождаем одну (не fixed)
-      for (let i = 0; i < memSlotsState.length; i++) {
-        if (memSlotsState[i].ch === ch && !memSlotsState[i].fixed) {
-          memSlotsState[i].ch = "";
-          tile = memTilesState.find((t) => t.used && t.ch === ch);
-          if (tile) tile.used = false;
+    // Ищем свободную плитку с нужной буквой
+    let tileIdx = memTilesState.findIndex((t) => !t.used && t.ch === ch);
+    if (tileIdx === -1) {
+      // Если свободной нет — освобождаем незафиксированный слот с такой же буквой
+      for (let j = 0; j < memSlotsState.length; j++) {
+        const s2 = memSlotsState[j];
+        if (!s2.fixed && s2.ch === ch) {
+          if (s2.tileIdx >= 0 && memTilesState[s2.tileIdx]) {
+            memTilesState[s2.tileIdx].used = false;
+          }
+          s2.ch = "";
+          s2.tileIdx = -1;
+          tileIdx = memTilesState.findIndex((t) => !t.used && t.ch === ch);
           break;
         }
       }
-      tile = memTilesState.find((t) => !t.used && t.ch === ch);
-      if (tile) tile.used = true;
+    }
+
+    memSlotsState[pos].ch = ch;
+    memSlotsState[pos].fixed = true;
+    if (tileIdx >= 0) {
+      memTilesState[tileIdx].used = true;
+      memSlotsState[pos].tileIdx = tileIdx;
     }
 
     memHintsUsed++;
@@ -1860,15 +1976,17 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
 
   memReset.addEventListener("click", () => {
     if (!memWord || memSolved) return;
-    memSlotsState.forEach((s) => { if (!s.fixed) s.ch = ""; });
-    memTilesState.forEach((t) => { t.used = false; });
-    // заново блокируем буквы, открытые подсказкой
+
     memSlotsState.forEach((s) => {
-      if (s.fixed) {
-        const tile = memTilesState.find((t) => t.ch === s.ch && !t.used);
-        if (tile) tile.used = true;
+      if (!s.fixed) {
+        s.ch = "";
+        if (s.tileIdx >= 0 && memTilesState[s.tileIdx]) {
+          memTilesState[s.tileIdx].used = false;
+        }
+        s.tileIdx = -1;
       }
     });
+
     memRenderSlots();
     memRenderTiles();
     memUpdateSlotsClick();
@@ -1877,7 +1995,7 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
     memFb.className = "cat-game-fb";
   });
 
-      memNext.addEventListener("click", () => {
+    memNext.addEventListener("click", () => {
     if (memNext.textContent === "Повторить") {
       memNext.textContent = "Следующее слово";
       memPool = [...review];
@@ -1885,17 +2003,22 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
       memStartRound();
       return;
     }
-    if (memWord && !memSolved && !memRepeatMode) {
+
+    if (memWord && !memSolved && !memRepeatMode && !rewardedWordGame.has(memWord.en)) {
       stars = Math.max(0, stars - 5);
       saveStars();
       updateStarsUI();
+
+      rewardedWordGame.add(memWord.en);
+      saveRewardedWordGame();
+
       catSay("В следующий раз получится!");
     }
+
     memStartRound();
   });
 
-  // Клик по коту открывает игру
-  catBody.addEventListener("click", (e) => {
+  padBody.addEventListener("click", (e) => {
     e.stopPropagation();
     memOpen();
   });
@@ -1907,7 +2030,7 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
     if (e.key === "Escape" && !memModal.hidden) memClose();
   });
 
-  // Показ звёзд в шапке сайта (рядом с огоньком/целью)
+  // Показ звёзд в шапке сайта
   const starsChip = document.createElement("span");
   starsChip.className = "flame-count";
   starsChip.id = "globalStars";
@@ -1918,3 +2041,291 @@ applyTheme(localStorage.getItem(THEME_KEY) || "");
     if (navEl) flameParent.insertBefore(starsChip, navEl);
     else flameParent.appendChild(starsChip);
   }
+
+
+    /* ---------- Начисление звёзд за задания, цели и достижения ---------- */
+  const REWARDED_RUNS_KEY = "el:rewardedRuns";
+  const REWARDED_GOALS_KEY = "el:rewardedGoals";
+  const REWARDED_ACH_KEY = "el:rewardedAch";
+
+  let rewardedRuns = new Set();
+  let rewardedGoals = new Set();
+  let rewardedAch = new Set();
+
+  try {
+    const rr = JSON.parse(localStorage.getItem(REWARDED_RUNS_KEY) || "[]");
+    if (Array.isArray(rr)) rewardedRuns = new Set(rr.filter((x) => typeof x === "string").slice(0, 5000));
+
+    const rg = JSON.parse(localStorage.getItem(REWARDED_GOALS_KEY) || "[]");
+    if (Array.isArray(rg)) rewardedGoals = new Set(rg.filter((x) => typeof x === "string").slice(0, 1000));
+
+    const ra = JSON.parse(localStorage.getItem(REWARDED_ACH_KEY) || "[]");
+    if (Array.isArray(ra)) rewardedAch = new Set(ra.filter((x) => typeof x === "string").slice(0, 1000));
+  } catch (e) {}
+
+  function saveRewardedSets() {
+    try {
+      localStorage.setItem(REWARDED_RUNS_KEY, JSON.stringify([...rewardedRuns]));
+      localStorage.setItem(REWARDED_GOALS_KEY, JSON.stringify([...rewardedGoals]));
+      localStorage.setItem(REWARDED_ACH_KEY, JSON.stringify([...rewardedAch]));
+    } catch (e) {}
+  }
+
+  function addStars(n) {
+    if (!Number.isFinite(n) || n <= 0) return;
+    stars += n;
+    saveStars();
+    updateStarsUI();
+    if (typeof padSay === "function") padSay("+" + n + " ⭐");
+  }
+
+  // Проверка целей и достижений (начисляем один раз)
+  function checkGoalsAndAchRewards() {
+    let total = 0;
+
+    // Обычные цели (пулы GOALS_WORDS / GOALS_GRAMMAR / GOALS_QUIZ)
+    const allGoals = GOALS_WORDS.concat(GOALS_GRAMMAR, GOALS_QUIZ);
+    allGoals.forEach((g) => {
+      if (!rewardedGoals.has(g.id) && g.cur() >= g.max) {
+        rewardedGoals.add(g.id);
+        total += 2;
+      }
+    });
+
+    // Достижения
+    ACHIEVEMENTS.forEach((a) => {
+      if (!rewardedAch.has(a.id) && a.ok()) {
+        rewardedAch.add(a.id);
+        total += 3;
+      }
+    });
+
+    if (total > 0) {
+      saveRewardedSets();
+      addStars(total);
+      if (typeof padSay === "function") padSay("Цели и достижения: +" + total + " ⭐");
+    }
+  }
+
+  // Перехватываем updateFlame, чтобы цели/ачивки проверялись при каждом обновлении прогресса
+  const _origUpdateFlameWithStars = updateFlame;
+  updateFlame = function () {
+    _origUpdateFlameWithStars();
+    checkGoalsAndAchRewards();
+  };
+
+  // Начисление звёзд за завершённый раунд заданий (только за первый успешный раз)
+  function awardQuizStars() {
+    if (!run) return;
+
+    const n = run.qs.length;
+    const s = run.score;
+    let earned = 0;
+    let runKey = "";
+
+    if (mode === "words") {
+      if (s === 10) earned = 10;
+      else if (s >= 8) earned = 5;
+      else if (s >= 5) earned = 2;
+
+      runKey = "words:" + $("pTopic").value;
+    } else if (mode === "grammar") {
+      const topicVal = $("pTopic").value;
+      const isSingle = !(topicVal === "all" || /^g\d+$/.test(topicVal));
+
+      if (isSingle) {
+        const lessonId = Number(run.key.slice("grammar:".length));
+        runKey = "grammar:" + lessonId;
+        if (s === 3 && !passedGrammar.has(lessonId)) earned = 3;
+      } else {
+        runKey = "grammar:" + topicVal;
+        if (s === 10) earned = 8;
+        else if (s >= 8) earned = 4;
+        else if (s >= 5) earned = 2;
+      }
+    }
+
+    if (earned > 0 && runKey) {
+      if (rewardedRuns.has(runKey)) {
+        earned = 0;
+      } else {
+        rewardedRuns.add(runKey);
+        saveRewardedSets();
+      }
+    }
+
+    if (earned > 0) {
+      addStars(earned);
+
+      const fb = $("pQuiz");
+      if (fb) {
+        const bonus = document.createElement("div");
+        bonus.className = "hint";
+        bonus.style.marginTop = "10px";
+        bonus.style.color = "var(--accent-2)";
+        bonus.textContent = "⭐ Награда за раунд: +" + earned + " звёзд";
+        fb.appendChild(bonus);
+      }
+
+      const info = $("pInfo");
+      if (info) info.textContent = "Начислено: +" + earned + " ⭐";
+    } else if (runKey && rewardedRuns.has(runKey) && s >= 5) {
+      const fb = $("pQuiz");
+      if (fb) {
+        const bonus = document.createElement("div");
+        bonus.className = "hint";
+        bonus.style.marginTop = "10px";
+        bonus.style.color = "var(--muted)";
+        bonus.textContent = "За этот раунд звёзды уже начислялись ранее.";
+        fb.appendChild(bonus);
+      }
+    }
+  }
+
+  // Вызываем awardQuizStars() в конце finish() через обёртку
+  const _origFinish = finish;
+  finish = function () {
+    _origFinish();
+    awardQuizStars();
+  };
+
+  // Первичная проверка целей и достижений при загрузке
+  setTimeout(checkGoalsAndAchRewards, 300);
+
+
+
+
+
+
+/* =====================================
+   АВТОРИЗАЦИЯ SUPABASE
+===================================== */
+
+let currentUser = null;
+
+async function initAuth() {
+  if (!window.supabase) {
+    console.error('Ошибка: клиент Supabase не создан. Проверь подключение скрипта в index.html.');
+    return;
+  }
+  const { data: { session } } = await window.supabase.auth.getSession();
+  currentUser = session?.user || null;
+  updateAuthButton();
+
+  window.supabase.auth.onAuthStateChange((_event, session) => {
+    currentUser = session?.user || null;
+    updateAuthButton();
+  });
+}
+
+function updateAuthButton() {
+  const btn = document.getElementById('authBtn');
+  if (!btn) return;
+  btn.textContent = currentUser
+    ? '👤 ' + (currentUser.user_metadata?.name || currentUser.email)
+    : 'Войти';
+}
+
+async function signUp(email, password, name) {
+  const { data, error } = await window.supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { name } }
+  });
+  if (error) throw error;
+  return data.user;
+}
+
+async function signIn(email, password) {
+  const { data, error } = await window.supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  return data.user;
+}
+
+async function signOut() {
+  await window.supabase.auth.signOut();
+  currentUser = null;
+  updateAuthButton();
+}
+
+function openAuthModal(mode = 'login') {
+  let overlay = document.getElementById('authOverlay');
+  if (overlay) overlay.remove();
+
+  overlay = document.createElement('div');
+  overlay.id = 'authOverlay';
+  overlay.style.cssText = `
+    position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:99999;
+    display:flex; align-items:center; justify-content:center; padding:16px;
+  `;
+
+  overlay.innerHTML = `
+    <div style="background:#1b2233; color:#fff; border-radius:20px; padding:24px; width:100%; max-width:360px; box-shadow:0 20px 60px #0008;">
+      <h2 style="margin:0 0 16px; font-size:20px;">${mode === 'login' ? 'Вход' : 'Регистрация'}</h2>
+      ${mode === 'register' ? '<input id="authName" placeholder="Имя" style="width:100%; padding:12px; border-radius:12px; border:1px solid #ffffff22; background:#0f172a; color:#fff; margin-bottom:10px; box-sizing:border-box;">' : ''}
+      <input id="authEmail" type="email" placeholder="Email" style="width:100%; padding:12px; border-radius:12px; border:1px solid #ffffff22; background:#0f172a; color:#fff; margin-bottom:10px; box-sizing:border-box;">
+      <input id="authPassword" type="password" placeholder="Пароль (минимум 6 символов)" style="width:100%; padding:12px; border-radius:12px; border:1px solid #ffffff22; background:#0f172a; color:#fff; margin-bottom:10px; box-sizing:border-box;">
+      <div id="authError" style="color:#ff7b7b; font-size:14px; margin-bottom:10px; display:none;"></div>
+      <button id="authSubmit" style="width:100%; padding:12px; border-radius:12px; border:0; background:#ffd56a; color:#222; font-weight:700; font-size:16px; cursor:pointer; margin-bottom:10px;">
+        ${mode === 'login' ? 'Войти' : 'Создать аккаунт'}
+      </button>
+      <button id="authToggle" style="width:100%; padding:10px; border-radius:12px; border:1px solid #ffffff22; background:transparent; color:#fff; font-size:14px; cursor:pointer; margin-bottom:6px;">
+        ${mode === 'login' ? 'Нет аккаунта? Регистрация' : 'Уже есть аккаунт? Войти'}
+      </button>
+      <button id="authCancel" style="width:100%; padding:10px; border-radius:12px; border:0; background:transparent; color:#aaa; font-size:14px; cursor:pointer;">
+        Отмена
+      </button>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  overlay.querySelector('#authCancel').onclick = () => overlay.remove();
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  overlay.querySelector('#authToggle').onclick = () => {
+    overlay.remove();
+    openAuthModal(mode === 'login' ? 'register' : 'login');
+  };
+  overlay.querySelector('#authSubmit').onclick = async () => {
+    const email = overlay.querySelector('#authEmail').value.trim();
+    const password = overlay.querySelector('#authPassword').value;
+    const name = overlay.querySelector('#authName')?.value.trim();
+    const err = overlay.querySelector('#authError');
+    err.style.display = 'none';
+    try {
+      if (mode === 'login') await signIn(email, password);
+      else await signUp(email, password, name);
+      overlay.remove();
+    } catch (e) {
+      err.style.display = 'block';
+      err.textContent =
+        e.message?.includes('Invalid login') ? 'Неверный email или пароль'
+        : e.message?.includes('already registered') ? 'Такой email уже занят'
+        : e.message?.includes('Password') ? 'Пароль слишком короткий (минимум 6 символов)'
+        : 'Ошибка: ' + e.message;
+    }
+  };
+}
+
+initAuth();
+
+document.getElementById('authBtn')?.addEventListener('click', () => {
+  if (currentUser) {
+    if (confirm('Выйти из аккаунта?')) signOut();
+  } else {
+    openAuthModal('login');
+  }
+});
+
+document.getElementById('menuToggle')?.addEventListener('click', () => {
+  document.getElementById('navlinks')?.classList.toggle('open');
+});
+
+// Синхронизация звёзд в мобильное меню
+setInterval(() => {
+  const desktopStars = document.getElementById('globalStars');
+  const mobileStars = document.getElementById('mobileStars');
+  if (desktopStars && mobileStars) {
+    mobileStars.textContent = desktopStars.textContent;
+  }
+}, 1000);
