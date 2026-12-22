@@ -1,4 +1,5 @@
   const TOPICS = Object.keys(WORDS);
+  let currentUser = null;
   const ALL = [];   // общий список слов: {en, ru, topic}
   TOPICS.forEach((t) => WORDS[t].split("; ").forEach((p) => { const [en, ru] = p.split("|"); ALL.push({ en, ru, topic: t }); }));
 
@@ -2206,8 +2207,6 @@ function catReact() {}
 /* =====================================
    АВТОРИЗАЦИЯ SUPABASE
 ===================================== */
-
-let currentUser = null;
 
 async function initAuth() {
   if (!window.supabase) {
