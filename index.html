@@ -4,9 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Easy English: слова, грамматика и задания</title>
-<!-- СТРОГАЯ ВЕРСИЯ: политика привязана к хэшу кода. Если изменить хоть один символ внутри <script> или <style>, страница перестанет работать, пока хэш в этой строке не пересчитан. -->
-<!-- Безопасность: политика CSP запрещает странице любые внешние запросы, формы, вложенные базовые адреса и сторонние ресурсы -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://ulikwhmbwbvtjrerkwdo.supabase.co wss://ulikwhmbwbvtjrerkwdo.supabase.co; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="EasyEn.css">
 <link rel="manifest" href="manifest.json">
@@ -22,11 +20,14 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#words">Easy<span>English</span></a>
-    <nav>
+    <button class="menu-toggle" id="menuToggle" type="button" aria-label="Меню">☰</button>
+    <nav id="navlinks">
+      <div class="mobile-stars" id="mobileStars">★ 0</div>
       <a href="#words" data-tab="words">Слова</a>
       <a href="#grammar" data-tab="grammar">Грамматика</a>
       <a href="#practice" data-tab="practice">Задания</a>
       <a href="#goals" data-tab="goals">Цели</a>
+      <button class="btn btn-white" id="authBtn" type="button">Войти</button>
       <button class="theme-toggle" id="themeToggle" type="button" aria-label="Переключить тему" title="Переключить тему">🌙</button>
     </nav>
   </div>
@@ -97,7 +98,7 @@
     <div class="qbox" id="pQuiz" hidden></div>
   </section>
 
-    <!-- ========== Цели и достижения ========== -->
+  <!-- ========== Цели и достижения ========== -->
   <section id="goals" class="view" hidden>
     <h1>Цели и достижения</h1>
     <p class="lead">Цели показывают, сколько осталось до следующей ступени. Достижения выдаются за конкретные результаты и остаются навсегда.</p>
@@ -117,6 +118,12 @@
 <script src="EasyEnLESSONS.js"></script>
 <script src="EasyEnLESSONS2.js"></script>
 <script src="EasyEnGQ.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  window.SUPABASE_URL = 'https://ulikwhmbwbvtjrerkwdo.supabase.co';
+  window.SUPABASE_ANON_KEY = 'sb_publishable_-0v1SAaOmnddA6JXPN64Rg_ywz5OskH';
+  window.supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+</script>
 <script src="EasyEn.js"></script>
 </body>
 </html>
