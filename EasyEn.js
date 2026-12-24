@@ -1,4 +1,9 @@
-  const TOPICS = Object.keys(WORDS);
+ for (let i = GQ.length - 1; i >= 0; i--) {
+  if (!GQ[i]) GQ.splice(i, 1);
+}
+ 
+ 
+ const TOPICS = Object.keys(WORDS);
   let currentUser = null;
   let progressReady = false;
   const ALL = [];   // общий список слов: {en, ru, topic}
@@ -320,8 +325,17 @@ try {
       li.setAttribute("data-state", ok ? "ok" : "todo");
     });
 
-    renderGoalsAndAch();
+    renderCustomGoals();
   }
+
+  let achTimer = null;
+function scheduleGoalsAch() {
+  if (achTimer) return;
+  achTimer = setTimeout(() => {
+    achTimer = null;
+    renderGoalsAndAch();
+  }, 200);
+}
 
   function openFlameModal() {
     flameModal.hidden = false;
@@ -389,6 +403,9 @@ try {
       if (a.dataset.tab === name) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
+    if (name === "grammar" && $("gList").childElementCount === 0) {
+  renderGrammar("Все");
+}
 
     window.scrollTo(0, 0);
   }
@@ -439,8 +456,10 @@ try {
   }
 
   function wRender() {
-    if (!wOrder.length) return;
-    const w = ALL[wOrder[wPos]];
+  if (!wOrder.length) return;
+  const w = ALL[wOrder[wPos]];
+
+
 
     // Возвращаем карточку лицевой стороной мгновенно, без анимации
     wCard.style.transition = "none";
@@ -523,12 +542,18 @@ try {
     wRender();
   }
 
-  ["Все", REVIEW, VIEWED].concat(TOPICS).forEach((t) => {
-    const o = document.createElement("option");
-    o.value = t;
-    o.textContent = t + " (" + wordsOf(t).length + ")";
-    $("wSelect").appendChild(o);
-  });
+  const counts = {};
+ALL.forEach((w) => { counts[w.topic] = (counts[w.topic] || 0) + 1; });
+counts["Все"] = ALL.length;
+counts[REVIEW] = review.size;
+counts[VIEWED] = wordsOf(VIEWED).length;
+
+["Все", REVIEW, VIEWED].concat(TOPICS).forEach((t) => {
+  const o = document.createElement("option");
+  o.value = t;
+  o.textContent = t + " (" + (counts[t] || 0) + ")";
+  $("wSelect").appendChild(o);
+});
 
   function refreshReview() {
     const o = [...$("wSelect").options].find((x) => x.value === REVIEW);
@@ -537,7 +562,7 @@ try {
 
   function refreshViewed() {
     const o = [...$("wSelect").options].find((x) => x.value === VIEWED);
-    if (o) o.textContent = VIEWED + " (" + wordsOf(VIEWED).length + ")";
+    if (o) o.textContent = VIEWED + " (" + viewedWords.size + ")";
   }
 
   $("wSelect").addEventListener("change", () => wTopicSet($("wSelect").value));
@@ -554,8 +579,10 @@ try {
           daily.viewed.push(en);
           saveDaily();
         }
-        saveFlame();
-        refreshViewed();
+        setTimeout(() => {
+  saveFlame();
+  refreshViewed();
+}, 350);
       }
     }
   });
@@ -743,19 +770,19 @@ try {
   });
     /* ---------- 13. Раздел «Грамматика» ---------- */
   // Один урок: раскрывающийся блок (номер в названии не пишем: у каждой группы свой порядок).
-  const lessonHtml = (i) => {
-    const l = LESSONS[i];
+    const lessonHtml = (i) =>
+    '<details id="lesson' + i + '"><summary>' + esc(LESSONS[i].t) +
+    '</summary><div class="lesson"></div></details>';
 
+  const lessonBody = (i) => {
+    const l = LESSONS[i];
     return (
-      '<details id="lesson' + i + '"><summary>' + esc(l.t) + '</summary><div class="lesson">' +
       "<p>" + esc(l.intro) + "</p><ul>" +
       l.rules.map((r) => "<li>" + esc(r) + "</li>").join("") +
-      "</ul>" +
-      '<div class="ex">' +
+      '</ul><div class="ex">' +
       l.ex.map((e) => "<div><b>" + esc(e[0]) + "</b><span>" + esc(e[1]) + "</span></div>").join("") +
-      "</div>" +
-      '<div class="tip"><b>Частая ошибка.</b> ' + esc(l.tip) + "</div>" +
-      '<button class="btn main" data-lesson="' + i + '">Потренировать эту тему</button></div></details>'
+      '</div><div class="tip"><b>Частая ошибка.</b> ' + esc(l.tip) + "</div>" +
+      '<button class="btn main" data-lesson="' + i + '">Потренировать эту тему</button>'
     );
   };
 
@@ -781,7 +808,7 @@ try {
   });
 
   $("gChips").firstChild.setAttribute("aria-pressed", "true");
-  renderGrammar("Все");
+
 
   $("gList").addEventListener("click", (e) => {
     // Считаем тему прочитанной, когда пользователь раскрывает её.
@@ -792,6 +819,8 @@ try {
       const match = details && details.id.match(/^lesson(\d+)$/);
 
       if (match) {
+                const body = details.querySelector(".lesson");
+        if (!body.innerHTML) body.innerHTML = lessonBody(Number(match[1]));
         readLessons.add(Number(match[1]));
         saveFlame();
       }
@@ -904,8 +933,16 @@ try {
   }
 
   $("pStart").addEventListener("click", () => {
-    const topic = $("pTopic").value;
-    const qs = mode === "grammar" ? buildGrammar(topic) : buildWords(topic);
+   
+        
+        const topic = $("pTopic").value;
+    let qs;
+    try {
+      qs = mode === "grammar" ? buildGrammar(topic) : buildWords(topic);
+    } catch (err) {
+      alert("Ошибка: " + err.message);
+      return;
+    }
 
     if (!qs.length) {
       $("pBest").textContent = topic === REVIEW
@@ -1290,12 +1327,7 @@ try {
     if (!cgModal.hidden) renderCustomGoalsList();
   }
 
-    // Обёртка updateFlame: пересчитываем кнопку «+ цель» при каждом обновлении прогресса
-  const _origUpdateFlame = updateFlame;
-  updateFlame = function () {
-    _origUpdateFlame();
-    renderCustomGoals();
-  };
+    
 
   renderCustomGoals();
 
@@ -1473,6 +1505,10 @@ function goalColumn(list) {
 function renderGoals() {
   const box = $("goalList");
   if (!box) return;
+  const hash = GOALS_WORDS.concat(GOALS_GRAMMAR, GOALS_QUIZ)
+    .map(g => Math.min(g.cur(), g.max)).join(",");
+  if (hash === goalsRenderHash) return;
+  goalsRenderHash = hash;
 
   box.innerHTML = "";
 
@@ -1494,29 +1530,45 @@ function renderGoals() {
   box.appendChild(goalColumn(GOALS_QUIZ));
 }
 
+let achRenderHash = "";
+let goalsRenderHash = "";
+
 function renderAchievements() {
   const box = $("achList");
   if (!box) return;
 
+  // 1) Проверяем, изменился ли набор полученных достижений
   let changed = false;
-  ACHIEVEMENTS.forEach((a) => {
+  for (let i = 0; i < ACHIEVEMENTS.length; i++) {
+    const a = ACHIEVEMENTS[i];
     if (!achievements[a.id] && a.ok()) {
       achievements[a.id] = Date.now();
       changed = true;
     }
-  });
+  }
   if (changed) saveAchievements();
 
-  box.innerHTML = ACHIEVEMENTS.map((a) => {
+  // 2) Хеш состояния: id + факт получения + дата
+  const hash = ACHIEVEMENTS.map(a => a.id + (achievements[a.id] ? "1" : "0")).join("|");
+  if (hash === achRenderHash) return;   // ← ничего не изменилось — не трогаем DOM
+  achRenderHash = hash;
+
+  // ... дальше как было, но лучше через фрагмент:
+  const frag = document.createDocumentFragment();
+  for (const a of ACHIEVEMENTS) {
     const got = !!achievements[a.id];
     const date = got ? new Date(achievements[a.id]).toLocaleDateString("ru-RU") : "";
-    return '<div class="ach' + (got ? " got" : "") + '">' +
-      '<span class="ach-medal" aria-hidden="true">' + a.medal + "</span>" +
+    const d = document.createElement("div");
+    d.className = "ach" + (got ? " got" : "");
+    d.innerHTML = '<span class="ach-medal" aria-hidden="true">' + a.medal + "</span>" +
       '<div><div class="ach-title">' + esc(a.title) + "</div>" +
       '<div class="ach-desc">' + esc(a.desc) + "</div>" +
       (got ? '<div class="ach-date">Получено ' + esc(date) + "</div>" : "") +
-      "</div></div>";
-  }).join("");
+      "</div>";
+    frag.appendChild(d);
+  }
+  box.innerHTML = "";
+  box.appendChild(frag);
 }
 
 function renderGoalsAndAch() {
@@ -1619,11 +1671,12 @@ function catReact() {}
     syncProgressToSupabase();
   }
 
-  function updateGlobalStars() {
-    const el = document.getElementById("globalStars");
-    if (el) el.textContent = "⭐ " + stars;
+    function updateGlobalStars() {
+    for (const id of ["globalStars", "mobileStars"]) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = "⭐ " + stars;
+    }
   }
-
   const memModal = document.createElement("div");
   memModal.className = "cat-game-modal";
   memModal.hidden = true;
@@ -1775,34 +1828,34 @@ function catReact() {}
 
     const attempt = memSlotsState.map((s) => s.ch).join("");
     if (attempt === memAnswer.join("")) {
-            memSolved = true;
+  memSolved = true;
+  let reward = 0;                                   // ← объявить здесь
 
-      if (memRepeatMode || rewardedWordGame.has(memWord.en)) {
-        memFb.className = "cat-game-fb ok";
-        memFb.textContent = "Верно! (без звёзд — уже учитывалось)";
-      } else {
-        let reward = 10;
-        if (memHintsUsed === 1) reward = 7;
-        else if (memHintsUsed === 2) reward = 5;
-        else if (memHintsUsed >= 3) reward = 3;
-        if (memFailedOnce) reward = Math.max(0, reward - 5);
+  if (memRepeatMode || rewardedWordGame.has(memWord.en)) {
+    memFb.className = "cat-game-fb ok";
+    memFb.textContent = "Верно! (без звёзд — уже учитывалось)";
+  } else {
+    reward = 10;                                    // ← без let
+    if (memHintsUsed === 1) reward = 7;
+    else if (memHintsUsed === 2) reward = 5;
+    else if (memHintsUsed >= 3) reward = 3;
+    if (memFailedOnce) reward = Math.max(0, reward - 5);
 
-        stars += reward;
-        saveStars();
-        updateStarsUI();
+    stars += reward;
+    saveStars();
+    updateStarsUI();
 
-        rewardedWordGame.add(memWord.en);
-        saveRewardedWordGame();
+    rewardedWordGame.add(memWord.en);
+    saveRewardedWordGame();
 
-        memFb.className = "cat-game-fb ok";
-        memFb.textContent = "Верно! +" + reward + " ⭐";
-        catSay("Собрал слово! +" + reward + " ⭐");
-      }
+    memFb.className = "cat-game-fb ok";
+    memFb.textContent = "Верно! +" + reward + " ⭐";
+  }
 
-      memSlots.querySelectorAll(".mem-slot").forEach((el) => el.classList.add("ok"));
-      catReact("happy");
-      catSay("Собрал слово! +" + reward + " ⭐");
-    } else {
+  memSlots.querySelectorAll(".mem-slot").forEach((el) => el.classList.add("ok"));
+  catReact("happy");
+  if (reward > 0) catSay("Собрал слово! +" + reward + " ⭐");
+} else {
       memFailedOnce = true;
       memFb.className = "cat-game-fb bad";
       memFb.textContent = "Неверно. Попробуй ещё.";
@@ -2022,7 +2075,7 @@ function catReact() {}
 
       catSay("В следующий раз получится!");
     }
-
+    memRepeatMode = false;
     memStartRound();
   });
 
@@ -2049,6 +2102,7 @@ function catReact() {}
     if (navEl) flameParent.insertBefore(starsChip, navEl);
     else flameParent.appendChild(starsChip);
   }
+  updateGlobalStars();
 
 
     /* ---------- Начисление звёзд за задания, цели и достижения ---------- */
@@ -2115,12 +2169,6 @@ function catReact() {}
     }
   }
 
-  // Перехватываем updateFlame, чтобы цели/ачивки проверялись при каждом обновлении прогресса
-  const _origUpdateFlameWithStars = updateFlame;
-  updateFlame = function () {
-    _origUpdateFlameWithStars();
-    checkGoalsAndAchRewards();
-  };
 
   // Начисление звёзд за завершённый раунд заданий (только за первый успешный раз)
   function awardQuizStars() {
@@ -2218,13 +2266,14 @@ async function initAuth() {
   currentUser = session?.user || null;
   updateAuthButton();
 
+    let loadedId = null;
   window.supabase.auth.onAuthStateChange((_event, session) => {
     currentUser = session?.user || null;
     updateAuthButton();
-    if (currentUser) loadProgressFromSupabase();
+    const id = currentUser?.id || null;
+    if (id && id !== loadedId) setTimeout(loadProgressFromSupabase, 0);
+    loadedId = id;
   });
-
-  if (currentUser) await loadProgressFromSupabase();
 }
 
 function updateAuthButton() {
@@ -2329,14 +2378,7 @@ document.getElementById('menuToggle')?.addEventListener('click', () => {
   document.getElementById('navlinks')?.classList.toggle('open');
 });
 
-// Синхронизация звёзд в мобильное меню
-setInterval(() => {
-  const desktopStars = document.getElementById('globalStars');
-  const mobileStars = document.getElementById('mobileStars');
-  if (desktopStars && mobileStars) {
-    mobileStars.textContent = desktopStars.textContent;
-  }
-}, 1000);
+
 
 
 /* =====================================
@@ -2378,8 +2420,8 @@ function applyProgress(data) {
   if (!data || typeof data !== 'object') return;
 
   const safeArr = (v) => Array.isArray(v) ? v : [];
-  const safeSet = (v) => new Set(safeArr(v));
 
+  // --- known / best ---
   if (Array.isArray(data.known)) known = new Set(data.known);
   if (data.best && typeof data.best === 'object') {
     best = Object.create(null);
@@ -2387,6 +2429,8 @@ function applyProgress(data) {
       if (Number.isInteger(data.best[k]) && data.best[k] >= 0 && data.best[k] <= 10) best[k] = data.best[k];
     });
   }
+
+  // --- review / learned / viewed / grammar ---
   if (Array.isArray(data.review)) review = new Set(data.review);
   if (Array.isArray(data.learned)) learned = new Set(data.learned);
   if (Array.isArray(data.viewedWords)) viewedWords = new Set(data.viewedWords);
@@ -2394,6 +2438,7 @@ function applyProgress(data) {
   if (Array.isArray(data.passedGrammar)) passedGrammar = new Set(data.passedGrammar);
   if (typeof data.passedWordsQuiz === 'boolean') passedWordsQuiz = data.passedWordsQuiz;
   if (Number.isInteger(data.quizzesDone)) quizzesDone = data.quizzesDone;
+
   if (data.streak && typeof data.streak === 'object') {
     streak = { count: data.streak.count || 0, last: data.streak.last || "" };
   }
@@ -2406,6 +2451,8 @@ function applyProgress(data) {
       quiz: !!data.daily.quiz
     };
   }
+
+  // --- stars / custom / customGoals / achievements ---
   if (Number.isInteger(data.stars)) stars = data.stars;
   if (Array.isArray(data.custom)) custom = data.custom;
   if (Array.isArray(data.customGoals)) customGoals = data.customGoals;
@@ -2415,12 +2462,19 @@ function applyProgress(data) {
       if (typeof data.achievements[k] === 'number') achievements[k] = data.achievements[k];
     });
   }
+
+  // --- rewarded* ---
   if (Array.isArray(data.rewardedWordGame)) rewardedWordGame = new Set(data.rewardedWordGame);
   if (Array.isArray(data.rewardedRuns)) rewardedRuns = new Set(data.rewardedRuns);
   if (Array.isArray(data.rewardedGoals)) rewardedGoals = new Set(data.rewardedGoals);
   if (Array.isArray(data.rewardedAch)) rewardedAch = new Set(data.rewardedAch);
+
+  // --- theme ---
   if (data.theme === 'dark' || data.theme === 'light') applyTheme(data.theme);
 }
+  
+  
+  
 
 // Отправка на сервер (с дебаунсом, чтобы не спамить при каждом клике)
 let syncTimer = null;
@@ -2486,9 +2540,8 @@ function openStatsModal() {
   overlay.id = 'statsOverlay';
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
 
-  const name = currentUser.user_metadata?.name || currentUser.email || 'Пользователь';
-  const email = currentUser.email || '';
-
+  const name = esc(currentUser.user_metadata?.name || currentUser.email || 'Пользователь');
+const email = esc(currentUser.email || '');
   // Безопасно читаем переменные (на случай, если чего-то нет)
   const sLearned = (typeof learned !== 'undefined' && learned.size) || 0;
   const sViewed = (typeof viewedWords !== 'undefined' && viewedWords.size) || 0;
